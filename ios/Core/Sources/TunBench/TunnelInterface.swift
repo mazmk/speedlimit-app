@@ -16,7 +16,7 @@ final class TunnelInterface {
 
     #if canImport(Darwin)
     init() throws {
-        descriptor = socket(PF_SYSTEM, SOCK_DGRAM, 2) // SYSPROTO_CONTROL
+        let descriptor = socket(PF_SYSTEM, SOCK_DGRAM, 2) // SYSPROTO_CONTROL
         guard descriptor >= 0 else { throw BenchError("socket") }
         var info = ctl_info()
         withUnsafeMutableBytes(of: &info.ctl_name) { $0.copyBytes(from: "com.apple.net.utun_control".utf8) }
@@ -35,6 +35,7 @@ final class TunnelInterface {
         var length = socklen_t(name.count)
         guard getsockopt(descriptor, 2, 2, &name, &length) == 0 else { throw BenchError("utun name") }
         let interface = String(cString: name)
+        self.descriptor = descriptor
         hasIPv6 = true
         try run("/sbin/ifconfig", interface, "10.98.0.1", "10.98.0.2", "mtu", "1500", "up")
         try run("/sbin/ifconfig", interface, "inet6", "fd98::1", "prefixlen", "64")
