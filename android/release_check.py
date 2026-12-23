@@ -8,6 +8,7 @@ LimiterDeviceTest runs in the debug build. The release build is shrunk, which ca
 Kotlin and C++, so this checks that the APK people install works too. device_test.sh runs it, with
 the test server already up.
 """
+import concurrent.futures
 import re
 import subprocess
 import sys
@@ -28,14 +29,19 @@ def shell(command, check=True):
     return adb("shell", command, check=check)
 
 
-def find(text):
-    """The middle of the first element that shows exactly this text, or None."""
+def screen():
+    """Every element on the screen that has text, in order, or nothing if it can't be read."""
     # Fails while the screen is changing, for example when the speeds update.
     shell("rm -f /sdcard/window.xml; uiautomator dump /sdcard/window.xml", check=False)
     xml = shell("cat /sdcard/window.xml", check=False)
     if not xml.startswith("<?xml"):
-        return None
-    for node in ElementTree.fromstring(xml).iter("node"):
+        return []
+    return [node for node in ElementTree.fromstring(xml).iter("node") if node.get("text")]
+
+
+def find(text):
+    """The middle of the first element that shows exactly this text, or None."""
+    for node in screen():
         if node.get("text") == text:
             left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
             return (left + right) // 2, (top + bottom) // 2
@@ -66,16 +72,46 @@ def wait_for(what, seconds, condition):
         time.sleep(2)
 
 
-def expect_limited(when, server, attempts=1):
-    """The limit is shared by all apps, so while others are busy the speed can be lower, never higher."""
-    for _ in range(attempts):
-        observed = download_speed(server)
-        print(f"Release build, {when}: limit {LIMIT} B/s, observed {observed} B/s", flush=True)
-        assert observed < LIMIT * 1.1, f"the limit doesn't hold {when}"
-        if observed > LIMIT * 0.8:
-            return
-        time.sleep(10)
-    raise AssertionError(f"too slow {when}")
+def expect_limited(when, server):
+    observed = download_speed(server)
+    print(f"Release build, {when}: limit {LIMIT} B/s, observed {observed} B/s", flush=True)
+    assert LIMIT * 0.8 < observed < LIMIT * 1.1, f"the limit doesn't hold {when}"
+
+
+def speeds_by_app():
+    """Download speeds from "Right now" on the Activity screen, by app name."""
+    texts = [node.get("text") for node in screen()]
+    if "Right now" not in texts or "Data used" not in texts:
+        return {}
+    texts = texts[texts.index("Right now") + 1:texts.index("Data used")]
+    units = {"B": 1, "KB": 1e3, "MB": 1e6}
+    speeds = {}
+    for name, text in zip(texts, texts[1:]):
+        plain = text.replace("\u00a0", " ").replace("\u2060", "")
+        if match := re.match(r"↓ ([\d.]+) (B|KB|MB)/s", plain):
+            speeds[name] = float(match[1]) * units[match[2]]
+    return speeds
+
+
+def expect_shared_limit(when, server):
+    """For when the system's own apps are busy too. They share the limit, so only the sum tells."""
+    shell("input keyevent WAKEUP; wm dismiss-keyguard")
+    shell(f"am start -W -n {PACKAGE}/.MainActivity")
+    tap("Activity")
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        download = pool.submit(lambda: [download_speed(server) for _ in range(4)])
+        time.sleep(3)
+        samples = []
+        while not download.done():
+            if speeds := speeds_by_app():
+                samples.append(speeds)
+                print(f"  {speeds}", flush=True)
+        observed = max(download.result())
+    total = sum(sum(sample.values()) for sample in samples[:-1]) / max(1, len(samples) - 1)
+    print(f"Release build, {when}: limit {LIMIT} B/s, observed {observed} B/s, all apps {total:.0f} B/s",
+          flush=True)
+    assert 0 < observed < LIMIT * 1.1, f"the limit doesn't hold {when}"
+    assert LIMIT * 0.8 < total < LIMIT * 1.2, f"all apps together don't get the limit {when}"
 
 
 def main(apk, server):
@@ -108,10 +144,9 @@ def main(apk, server):
     # Android tells apps about the restart only some time later.
     wait_for("the limiter", 120, lambda: TUNNEL in shell("ip addr", check=False))
     time.sleep(10)
-    expect_limited("after a restart", server, attempts=10)  # the system's own apps catch up first
+    expect_shared_limit("after a restart", server)
 
-    shell("input keyevent WAKEUP; wm dismiss-keyguard")
-    shell(f"am start -W -n {PACKAGE}/.MainActivity")
+    tap("Dashboard")
     tap("Limiter")
     time.sleep(2)
     free = download_speed(server)
