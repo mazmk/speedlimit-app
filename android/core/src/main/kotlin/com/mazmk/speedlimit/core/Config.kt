@@ -38,6 +38,9 @@ data class AppRule(
 enum class SpeedUnit { BYTES, BITS }
 
 @Serializable
+enum class Theme { SYSTEM, LIGHT, DARK }
+
+@Serializable
 data class Config(
     val version: Int = VERSION,
     /** What the user asked for. Whether it is in force is only known from the engine's state. */
@@ -49,6 +52,11 @@ data class Config(
     /** Also send traffic to devices on the local network through the limiter. */
     val includeLocalNetwork: Boolean = false,
     val unit: SpeedUnit = SpeedUnit.BYTES,
+    /** Send every app through the limiter even without a limit for all apps, to measure them. */
+    val measureAllApps: Boolean = false,
+    /** Turn the limiter back on after a restart of the phone, if it was on before. */
+    val startAfterRestart: Boolean = true,
+    val theme: Theme = Theme.SYSTEM,
 ) {
     init {
         require(Limits.isValid(globalDown) && Limits.isValid(globalUp)) { "limit out of range" }
@@ -64,6 +72,10 @@ data class Config(
         }
 
         /** Throws [IllegalArgumentException] if the text isn't a valid configuration. */
-        fun fromJson(text: String): Config = json.decodeFromString(serializer(), text)
+        fun fromJson(text: String): Config {
+            val config = json.decodeFromString(serializer(), text)
+            require(config.version in 1..VERSION) { "made by a newer version" }
+            return config
+        }
     }
 }

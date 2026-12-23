@@ -32,6 +32,12 @@ object Speed {
         return bytes.toLong()
     }
 
+    /** The text that [parseKilo] reads back as the same limit. */
+    fun kiloText(bytesPerSecond: Long, unit: SpeedUnit): String {
+        val perKilo = if (unit == SpeedUnit.BYTES) 1000 else 125
+        return BigDecimal(bytesPerSecond).divide(BigDecimal(perKilo)).stripTrailingZeros().toPlainString()
+    }
+
     private fun scale(value: Long, units: List<String>, locale: Locale): String {
         var scaled = value.toDouble()
         var index = 0

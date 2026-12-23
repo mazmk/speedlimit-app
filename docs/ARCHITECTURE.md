@@ -137,7 +137,7 @@ Values are KiB/s. Both designs hold the total to within 0.1%. Simple buckets nea
 | A global limit is set | All apps except ours | The limit must cover everything |
 | Only app rules, no global limit | Only the limited and blocked apps | Everything else runs at native speed with no battery cost |
 | "Block connections without VPN" is on | All apps except ours | Excluded apps would lose internet |
-| User wants per-app monitoring | All apps except ours | Only tunnelled traffic can be measured per app |
+| "Measure every app" is on | All apps except ours | Only tunnelled traffic can be measured per app |
 
 Blocked and limited apps are **always inside** the tunnel. A test must assert this for every configuration.
 
@@ -156,7 +156,12 @@ android/
 - `core` has no Android dependencies and is tested on the JVM. The engine builds on Linux too, where the shaper is tested with a fake clock and the whole engine with real traffic.
 - The service runs in the app's process at first. A separate process would isolate crashes but complicates state sharing. Revisit after Phase 4.
 - The UI observes one `StateFlow<EngineState>`, published at most once per second and only while someone is watching.
-- WorkManager is used only for housekeeping such as trimming history.
+- The configuration is read once when the app starts and kept in memory. Changes apply at once and are
+  written in the background, in order.
+- Usage is saved every minute and when the limiter stops, as bytes per app and hour. Hours older than
+  31 days are deleted on the next save, so WorkManager isn't needed.
+- After a restart or an app update, `RestartReceiver` starts the service again if the limiter was on
+  and Android still allows it. The quick settings tile uses the same way to start and stop.
 
 **Manifest:** `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, a service protected by `BIND_VPN_SERVICE`, `QUERY_ALL_PACKAGES` to list every app, and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. `INTERNET` is needed to forward traffic. The app itself contacts no server.
 

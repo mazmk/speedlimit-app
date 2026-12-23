@@ -11,6 +11,7 @@ import com.mazmk.speedlimit.core.AppMode
 import com.mazmk.speedlimit.core.AppRule
 import com.mazmk.speedlimit.core.Config
 import com.mazmk.speedlimit.data.ConfigStore
+import com.mazmk.speedlimit.data.UsageStore
 import com.mazmk.speedlimit.networking.EngineState
 import com.mazmk.speedlimit.networking.SpeedLimitVpnService
 import com.mazmk.speedlimit.networking.Status
@@ -208,6 +209,32 @@ class LimiterDeviceTest {
             withTimeout(5_000) { EngineState.current.first { SHELL_UID in it.apps } }
         }.apps.getValue(SHELL_UID)
         assertTrue("$traffic", traffic.downTotal > 1_500_000)
+
+        // Stopping saves what was counted.
+        val usage = UsageStore.get(context)
+        fun recorded() = runBlocking { usage.byApp(0).first() }.find { it.app == SHELL }?.down ?: 0
+        val before = recorded()
+        SpeedLimitVpnService.stop(context)
+        waitFor(Status.OFF)
+        Thread.sleep(500)
+        assertTrue("history: ${recorded()} after $before", recorded() - before >= 1_500_000)
+    }
+
+    @Test
+    fun quickSettingsTileTurnsTheLimiterOnAndOff() {
+        configure(Config(globalDown = 256_000, includeLocalNetwork = true))
+        val tile = "${context.packageName}/com.mazmk.speedlimit.networking.LimiterTileService"
+        shell("cmd statusbar add-tile $tile")
+        Thread.sleep(2000)
+        try {
+            shell("cmd statusbar click-tile $tile")
+            waitFor(Status.ACTIVE)
+            Thread.sleep(3000)
+            shell("cmd statusbar click-tile $tile")
+            waitFor(Status.OFF)
+        } finally {
+            shell("cmd statusbar remove-tile $tile")
+        }
     }
 
     @Test

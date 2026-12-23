@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Uses the release APK like a person would: sets a limit, turns the limiter on and off.
+"""Uses the release APK like a person would: sets a limit, turns the limiter on and off, installs
+an update and restarts the phone.
 
     release_check.py <apk> <server address as seen from the device>
 
@@ -57,6 +58,19 @@ def download_speed(server):
     return int(out) // SECONDS
 
 
+def wait_for(what, seconds, condition):
+    end = time.time() + seconds
+    while not condition():
+        assert time.time() < end, f"{what} took longer than {seconds} s"
+        time.sleep(2)
+
+
+def expect_limited(when, server):
+    observed = download_speed(server)
+    print(f"Release build, {when}: limit {LIMIT} B/s, observed {observed} B/s", flush=True)
+    assert LIMIT * 0.8 < observed < LIMIT * 1.1, f"the limit doesn't hold {when}"
+
+
 def main(apk, server):
     adb("uninstall", PACKAGE, check=False)
     adb("install", apk)
@@ -64,22 +78,43 @@ def main(apk, server):
     shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS", check=False)
     shell(f"am start -W -n {PACKAGE}/.MainActivity")
 
+    tap("Settings")
     tap("Include local network", swipe="500 1600 500 1000")  # the test server counts as local
+    tap("Dashboard")
+    tap("Download limit", swipe="500 1600 500 1200")
+    tap("64 KB/s")
     for _ in range(3):
         shell("input swipe 500 800 500 1800 200")
-    tap("64 KB/s")  # the first one is for downloads
     tap("Limiter")
     time.sleep(3)
-    limited = download_speed(server)
+    expect_limited("limiter on", server)
+
+    adb("install", "-r", apk)
+    time.sleep(8)
+    expect_limited("after an update", server)
+
+    adb("reboot")
+    time.sleep(10)
+    adb("wait-for-device")
+    wait_for("the restart", 180, lambda: shell("getprop sys.boot_completed", check=False)
+             .strip() == "1")
+    # Android tells apps about the restart only some time later.
+    wait_for("the limiter", 120, lambda: "tun" in shell("ip -o link", check=False))
+    time.sleep(10)
+    expect_limited("after a restart", server)
+
+    shell("input keyevent WAKEUP; wm dismiss-keyguard")
+    shell(f"am start -W -n {PACKAGE}/.MainActivity")
     tap("Limiter")
     time.sleep(2)
     free = download_speed(server)
-
-    print(f"Release build: limit {LIMIT} B/s, observed {limited} B/s, after turning off {free} B/s")
-    assert LIMIT * 0.8 < limited < LIMIT * 1.1, "the limit doesn't hold"
+    print(f"Release build, after turning off: {free} B/s")
     assert free > 3_000_000, "normal speed isn't back"
     adb("uninstall", PACKAGE)
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    if sys.argv[1] == "--tap":
+        tap(sys.argv[2])
+    else:
+        main(*sys.argv[1:])

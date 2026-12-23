@@ -84,7 +84,7 @@ jobs:
             echo "SPEEDLIMIT_KEYSTORE_PASSWORD=$password"
             echo "SPEEDLIMIT_KEY_ALIAS=ci"
           } >> "$GITHUB_ENV"
-      - run: ./gradlew :core:test lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
+      - run: ./gradlew :core:test testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
       - uses: actions/upload-artifact@v7
         with:
           name: test-apks
@@ -92,6 +92,11 @@ jobs:
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: screens
+          path: android/app/build/screens
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

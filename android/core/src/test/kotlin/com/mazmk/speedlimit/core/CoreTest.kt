@@ -34,6 +34,15 @@ class SpeedTest {
     }
 
     @Test
+    fun customLimitsCanBeEditedAgain() {
+        for (limit in listOf(8_000L, 12_345L, 333_333L, 7_000_000L, Limits.MAX)) {
+            for (unit in SpeedUnit.entries) {
+                assertEquals(limit, Speed.parseKilo(Speed.kiloText(limit, unit), unit))
+            }
+        }
+    }
+
+    @Test
     fun parsesCustomLimits() {
         assertEquals(512_000, Speed.parseKilo("512", SpeedUnit.BYTES))
         assertEquals(64_000, Speed.parseKilo("512", SpeedUnit.BITS))
@@ -64,6 +73,11 @@ class ConfigTest {
         assertFailsWith<IllegalArgumentException> { Config(globalDown = 0) }
         assertFailsWith<IllegalArgumentException> { Config.fromJson("""{"globalUp": 5}""") }
         assertFailsWith<IllegalArgumentException> { Config.fromJson("not json") }
+    }
+
+    @Test
+    fun rejectsFilesFromANewerVersion() {
+        assertFailsWith<IllegalArgumentException> { Config.fromJson("""{"version": 2}""") }
     }
 
     @Test
@@ -135,6 +149,9 @@ class TunnelPlanTest {
         )
         assertIs<TunnelPlan.AllApps>(TunnelPlan.from(config, lockdown = true) { true })
         assertIs<TunnelPlan.AllApps>(
+            TunnelPlan.from(config.copy(measureAllApps = true), lockdown = false) { true },
+        )
+        assertIs<TunnelPlan.AllApps>(
             TunnelPlan.from(config.copy(globalUp = 64_000), lockdown = false) { true },
         )
     }
@@ -160,6 +177,19 @@ class TunnelPlanTest {
                 }
             }
         }
+    }
+}
+
+class UsageMeterTest {
+    @Test
+    fun countsEveryByteOnce() {
+        val meter = UsageMeter()
+        meter.update(mapOf(1 to Bytes(100, 10)))
+        meter.update(mapOf(1 to Bytes(150, 10), 2 to Bytes(0, 5)))
+        assertEquals(mapOf(1 to Bytes(150, 10), 2 to Bytes(0, 5)), meter.drain())
+        meter.update(mapOf(1 to Bytes(150, 10), 2 to Bytes(0, 7)))
+        assertEquals(mapOf(2 to Bytes(0, 2)), meter.drain())
+        assertTrue(meter.drain().isEmpty())
     }
 }
 

@@ -1,8 +1,10 @@
 package com.mazmk.speedlimit
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Drawable
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -10,23 +12,28 @@ data class InstalledApp(
     val packageName: String,
     val uid: Int,
     val label: String,
-    val icon: Drawable,
-    /** Labels of other listed apps with the same UID. Android can't tell their traffic apart. */
-    val sharesUidWith: List<String>,
+    /** Part of Android and without a launcher icon, so most people don't know it by name. */
+    val isBackgroundSystemApp: Boolean,
+    /** Labels of other apps with the same UID. Android can't tell their traffic apart. */
+    val sharesUidWith: List<String> = emptyList(),
 )
 
-/** Apps with a launcher icon, sorted by name. */
+/** Every app that may use the internet, sorted by name. */
 suspend fun loadInstalledApps(context: Context): List<InstalledApp> = withContext(Dispatchers.IO) {
     val packages = context.packageManager
     val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val apps = packages.queryIntentActivities(launcher, 0)
-        .map { it.activityInfo.applicationInfo }
-        .distinctBy { it.packageName }
+    val withIcon = packages.queryIntentActivities(launcher, 0)
+        .mapTo(mutableSetOf()) { it.activityInfo.packageName }
+    val apps = packages.getInstalledPackages(PackageManager.GET_PERMISSIONS)
         .filter { it.packageName != context.packageName }
+        .filter { it.requestedPermissions.orEmpty().contains(Manifest.permission.INTERNET) }
+        .mapNotNull { it.applicationInfo }
         .map {
             InstalledApp(
-                it.packageName, it.uid, it.loadLabel(packages).toString(), it.loadIcon(packages),
-                emptyList(),
+                it.packageName,
+                it.uid,
+                it.loadLabel(packages).toString(),
+                it.flags and ApplicationInfo.FLAG_SYSTEM != 0 && it.packageName !in withIcon,
             )
         }
     val byUid = apps.groupBy { it.uid }

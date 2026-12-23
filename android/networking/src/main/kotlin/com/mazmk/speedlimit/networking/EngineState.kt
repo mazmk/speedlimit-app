@@ -24,6 +24,11 @@ data class EngineState(
     val problem: Problem? = null,
     /** False if only limited and blocked apps use the tunnel. Then nothing else can be measured. */
     val measuresAllApps: Boolean = true,
+    /**
+     * "Block connections without VPN" is on in the system settings, as far as we last knew. Android
+     * then blocks all internet while the limiter is off.
+     */
+    val lockdown: Boolean = false,
     val total: Traffic = Traffic(),
     /** By UID. -1 is traffic that couldn't be identified. */
     val apps: Map<Int, Traffic> = emptyMap(),

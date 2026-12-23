@@ -45,7 +45,7 @@ Compile SDK 37 is needed because Compose 1.12 requires it. Target 36 postpones t
 | `excludeRoute()` below API 33 | Add the routes that cover everything except the local ranges |
 | DNS attribution on Android 10 | DNS counts towards the global limit only. The blocking screen explains it |
 | Notification permission refused | The service still runs. The app warns that its notification controls are hidden |
-| Always-on VPN not enabled | After a reboot, the app offers a restart by notification. State shows "Off" until it's running |
+| Always-on VPN not enabled | After a reboot, the app turns the limiter back on if it was on before. This can be turned off in the settings |
 | Work profile apps | A separate profile has its own VPN, so they aren't covered. State this in the app |
 
 ## 4. Why iOS 17

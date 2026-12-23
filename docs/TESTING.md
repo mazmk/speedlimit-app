@@ -16,8 +16,11 @@ reboot, and the highest speed a phone reaches.
 | Level | Where | What it proves |
 |---|---|---|
 | Unit | `core`, `shaper_test`, `packet_test` | Units, rules, which apps enter the tunnel, routes, limiter maths, packet parsing |
+| Storage | `StoresTest`, on a computer with Robolectric | Settings and history survive a restart, and settings from 0.1 are taken over |
+| Interface | `AppTest`, on a computer with Robolectric | Every screen, with a stand-in for the engine's state. Pictures go to `android/app/build/screens` |
 | Engine | `e2e_test.py`, on Linux | The shipped engine with real traffic through a real tunnel |
-| Device | `LimiterDeviceTest` | Consent, service, tunnel, owner lookup, limits and blocking on Android |
+| Device | `LimiterDeviceTest` | Consent, service, tunnel, owner lookup, limits, blocking, history and the quick settings tile on Android |
+| Release build | `release_check.py` | The shrunk APK holds a limit when set through the interface, after an update and after a restart |
 | Phone | Manual, below | Everything that needs a real radio, battery and manufacturer software |
 
 In the engine tests, speeds are measured by the programs at each end and never by the engine. The
@@ -109,7 +112,7 @@ five times in every run, and logs the connection's error and Android's routes if
 
 ```sh
 cd android
-./gradlew :core:test
+./gradlew :core:test testDebugUnitTest
 
 cd networking/src/main/cpp            # Linux only, needs root for the tunnel
 cmake -S . -B /tmp/host -G Ninja && ninja -C /tmp/host && ctest --test-dir /tmp/host
