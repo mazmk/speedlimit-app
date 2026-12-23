@@ -1,5 +1,6 @@
 package com.mazmk.speedlimit
 
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.util.Log
@@ -57,7 +58,7 @@ class LimiterDeviceTest {
             """
             case ${"$"}1 in
               down) (echo D; sleep ${"$"}3) | timeout ${"$"}3 nc ${"$"}2 8000 | wc -c ;;
-              up) (printf U; timeout ${"$"}3 cat /dev/zero) | timeout 30 nc -q 20 ${"$"}2 8000 ;;
+              up) (printf T; timeout ${"$"}3 cat /dev/zero) | timeout ${"$"}3 nc ${"$"}2 8000 ;;
               udp) (echo hello; sleep 1) | timeout 2 nc -u ${"$"}2 8000 ;;
               dns) ping -c 1 -W 1 one.one.one.one 2>&1 | head -n 1 ;;
             esac
@@ -85,7 +86,9 @@ class LimiterDeviceTest {
         configure(config)
         SpeedLimitVpnService.start(context)
         waitFor(Status.ACTIVE)
-        Thread.sleep(1000) // Android applies the new routing just after establish() returns
+        // Android applies the new routing a moment after establish() returns. A connection opened
+        // in between is retried by the app, which would count as time without data here.
+        Thread.sleep(3000)
     }
 
     private fun assertNear(label: String, expected: Long, actual: Long, tolerance: Double) {
@@ -101,7 +104,7 @@ class LimiterDeviceTest {
 
         start(Config(globalDown = 512_000, globalUp = 256_000, includeLocalNetwork = true))
         assertNear("download", 512_000, downloadSpeed(10), 0.08)
-        val upload = probe("up", 6) // answered by the server: [speed, total]
+        val upload = probe("up", 10) // answered by the server after 6 s: [speed, total]
         assertNear("upload", 256_000, upload.trim('[').substringBefore('.').toLong(), 0.08)
 
         store.update { it.copy(globalDown = 128_000) }
@@ -131,11 +134,16 @@ class LimiterDeviceTest {
 
     @Test
     fun oneAppCanBeBlocked() {
+        val network = context.getSystemService(ConnectivityManager::class.java)
+        val servers = network.getLinkProperties(network.activeNetwork)?.dnsServers
+        val lookupWithoutUs = probe("dns")
+        Log.i(TAG, "DNS servers $servers")
         start(Config(includeLocalNetwork = true))
         assertTrue(downloadSpeed(2) > 0)
         assertEquals("hello", probe("udp"))
+        assertTrue("lookup without SpeedLimit: $lookupWithoutUs", lookupWithoutUs.startsWith(RESOLVED))
         val lookup = probe("dns")
-        assertTrue(lookup, lookup.startsWith("PING one.one.one.one ("))
+        assertTrue(lookup, lookup.startsWith(RESOLVED))
 
         store.update { it.copy(apps = mapOf(SHELL to AppRule(AppMode.BLOCKED))) }
         Thread.sleep(2000) // moves to a new tunnel that holds only this app
@@ -151,5 +159,6 @@ class LimiterDeviceTest {
         const val TAG = "SpeedLimitTest"
         const val SHELL = "com.android.shell"
         const val SHELL_UID = 2000
+        const val RESOLVED = "PING one.one.one.one ("
     }
 }

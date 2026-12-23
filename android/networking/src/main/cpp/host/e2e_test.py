@@ -71,6 +71,14 @@ def serve_tcp(conn):
                 while chunk := conn.recv(1 << 18):
                     meter.add(len(chunk))
                 conn.sendall(json.dumps([meter.rate(), meter.total]).encode())
+            elif kind == b"T":  # timed upload, for clients that can't close one direction
+                meter = Meter()
+                answered = False
+                while chunk := conn.recv(1 << 18):
+                    meter.add(len(chunk))
+                    if not answered and time.monotonic() - meter.start > 6:
+                        answered = True
+                        conn.sendall(json.dumps([meter.rate(), meter.total]).encode() + b"\n")
             elif kind == b"E":  # echo everything after the client's FIN, to test half-close
                 parts = []
                 while chunk := conn.recv(1 << 18):
@@ -438,7 +446,9 @@ def app_limit_without_global(w):
     free = w.run("down", APP_B, seconds=3)[0]
     check_rate("App limit only, download", w.result(down)[0], 200 * KB, 0.05)
     check_rate("App limit only, upload", w.result(up)[0], 100 * KB, 0.05)
-    assert free > 5000 * KB, f"unlimited app got only {free / KB:.0f} KB/s"
+    # Five times the limited app at least. A lossy network can't carry much more on one connection.
+    enough = 1000 * KB if w.options.loss else 5000 * KB
+    assert free > enough, f"unlimited app got only {free / KB:.0f} KB/s"
 
 
 def app_limit_above_global(w):
