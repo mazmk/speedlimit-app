@@ -1,4 +1,5 @@
 import NetworkExtension
+import Networking
 import Shared
 
 /// Sees every new connection together with the app that opened it. Blocks apps, and passes the
