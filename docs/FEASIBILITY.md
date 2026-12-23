@@ -1,8 +1,8 @@
 # SpeedLimit: feasibility report
 
-Research date: 23 December 2026. Covers Phase 1 of the project brief.
+Research date: 23 December 2026. Covers Phase 1 of the project brief. Updated the same day, after release 0.2.0.
 
-**Scope: personal use.** The app is built and installed from the developer's own Mac onto their own phones. It won't be published on the App Store or Google Play, so store rules don't limit the design. The brief's bans on private APIs, root and jailbreaking still apply, and nothing below breaks them.
+**Scope: personal use.** The app is installed on the owner's own phones from files in GitHub Releases. It won't be published on the App Store or Google Play, so store rules don't limit the design. The brief's bans on private APIs, root and jailbreaking still apply, and nothing below breaks them.
 
 Each claim is marked by how it is known:
 
@@ -10,20 +10,22 @@ Each claim is marked by how it is known:
 - **[Inferred]**: follows from documented behaviour, but nobody states it directly.
 - **[To verify]**: must be measured on a real device before we rely on it.
 
-Nothing here has been run on a phone yet.
+**What has been checked since:** on Android 10 and 16 emulators, limits, blocking, owner lookup and DNS work ([TESTING.md](TESTING.md)). Nothing has been confirmed on a real phone, and nothing on iOS.
+
+**Decision on iOS:** the owner chose not to pay for an Apple Developer account. The iPhone app therefore can't limit or block anything. The iOS findings below describe what a paid account would make possible.
 
 ## 1. Conclusions
 
 1. **Android can deliver every feature** with no root and no special setup.
-2. **iOS looks able to deliver every core feature on the owner's own iPhone.** Apple lifts key restrictions for development-signed builds, which is how a personal app is installed anyway.
-3. **On iOS, global limits and app blocking rest on documented behaviour. Per-app speed limits don't yet.** Each step they need is documented separately, but no source shows them working together. A prototype must settle this first.
+2. **With a paid Apple account, iOS looks able to deliver every core feature on the owner's own iPhone.** Apple lifts key restrictions for development-signed builds, which is how a personal app is installed anyway.
+3. **On iOS, global limits and app blocking rest on documented behaviour. Per-app speed limits don't yet.** Each step they need is documented separately, but no source shows them working together. A prototype is built, but it can't be tested without a paid account.
 4. **iOS needs a paid Apple Developer Program membership.** An individual membership is enough. A free account can't use Network Extensions on iOS.
 5. **The iPhone doesn't need to be erased, supervised or managed** for the recommended design.
 6. **Neither platform can limit hotspot clients or run beside another VPN app.**
 
 ## 2. Capability matrix
 
-For the owner's own devices, using a development-signed build on iOS.
+For the owner's own devices. **The iOS column assumes a development-signed build from a paid Apple account. With a free account, every iOS limit, block and speed reading is No.**
 
 | Feature | Android 10 and later | iOS 17 and later | iOS evidence |
 |---|---|---|---|
@@ -145,7 +147,7 @@ The App Store version of this app could only have offered global limits. Two App
 
 Developers report the same for filters: configuration works from Xcode and fails with "only allowed through profile in production version" in distributed builds.
 
-**The app must be installed from Xcode with development signing.** TestFlight and other distribution builds lose these abilities.
+**The app must be signed with a development certificate from a paid account**, by Xcode or a sideloading tool. TestFlight and other distribution builds lose these abilities. That a sideloading tool's signature is enough is **[Inferred]**, see [IOS_PROTOTYPE.md](IOS_PROTOTYPE.md).
 
 ### 4.2 What each mechanism can do
 
@@ -204,11 +206,11 @@ iOS has no public API to list installed apps. Instead:
 - The app ships with names for common apps. Others show their identifier until the user names them.
 - App icons aren't available. We use neutral placeholders, since fetching icons would break the no-network-requests rule.
 
-### 4.7 Setup on the iPhone
+### 4.7 Setup on the iPhone for limiting and blocking
 
 | Item | Needed? |
 |---|---|
-| Mac with Xcode | **Yes** |
+| Mac with Xcode, or a sideloading tool | **Yes**, one of them |
 | Apple Developer Program, individual | **Yes**, paid yearly |
 | Organization account or App Review | No |
 | Developer Mode on the phone | Yes |
@@ -248,14 +250,14 @@ The last row matters for data plans: dropped bytes were already delivered over t
 | 2 | An iOS update breaks the design, with no Apple support | Medium | Keep a working build, and test before updating iOS |
 | 3 | A filter fault cuts internet | Medium | Clear off switch, and instructions for removing the filter in Settings |
 | 4 | iOS extensions exceed memory limits | Medium | Hard caps on flows and buffers. Keep filter logic tiny |
-| 5 | Engine too slow on fast 5G or Wi-Fi | Medium | Native engine, benchmarked in Phase 4 |
+| 5 | Engine too slow on fast 5G or Wi-Fi | Medium | Native engine, fast on Linux. Still to be measured on the phone |
 | 6 | Android vendor software kills the service | Medium | Always-on VPN and a battery exemption |
-| 7 | Yearly signing expiry stops the iOS app | Low | Show the expiry date in Settings and warn a month ahead |
+| 7 | Yearly signing expiry stops the iOS app | Low | The Checks tab shows the expiry date. There is no advance warning yet |
 
 ## 7. Decision
 
-- **Android: go**, with every feature.
-- **iOS: go**, with every core feature as the goal. Phase 6 starts with a small test of Route A on the real iPhone, before any interface work.
+- **Android: go**, with every feature. Release 0.2.0 has them. A test on the Galaxy A55 is the next step.
+- **iOS: on hold.** The prototype and an unsigned IPA exist. Going further needs a paid Apple Developer account, and starts with the test of Route A on a real iPhone.
 
 ## Sources
 
