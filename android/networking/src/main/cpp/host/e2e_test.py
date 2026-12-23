@@ -119,6 +119,7 @@ def server():
                 s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
             s.bind((any_address, port))
             meters = {}
+            reports = {}
             while True:
                 data, peer = s.recvfrom(65535)
                 if data[:1] == b"D":
@@ -128,8 +129,11 @@ def server():
                 elif data[:1] == b"U":
                     meters.setdefault(peer, Meter()).add(len(data))
                 elif data[:1] == b"R":
-                    m = meters.pop(peer, Meter())
-                    s.sendto(json.dumps([m.rate(), m.total]).encode(), peer)
+                    # The answer can be lost, so the client may ask for it again.
+                    if peer in meters:
+                        m = meters.pop(peer)
+                        reports[peer] = json.dumps([m.rate(), m.total]).encode()
+                    s.sendto(reports.get(peer, b"[0, 0]"), peer)
                 else:  # echo, also used as a stand-in for DNS on port 53
                     s.sendto(data, peer)
 
