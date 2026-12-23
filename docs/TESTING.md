@@ -81,21 +81,29 @@ tunnel change. They also run with address and undefined-behaviour checks turned 
 
 ### Android emulators
 
-Measured on GitHub's emulators at commit f6e829f, on 23 December 2026. Speeds are in bytes per second.
+Measured on GitHub's emulators on 23 December 2026, in four CI runs (commits f6e829f, a45afa0, fb72769
+and 6773024). Speeds are in bytes per second, as the lowest and highest of the four runs.
 
 | Check | Configured | Android 10 (API 29) | Android 16 (API 36) |
 |---|---|---|---|
-| Download, all apps | 512000 | 512344 | 512531 |
-| Download after changing the limit while running | 128000 | 127838 | 128068 |
-| Upload, all apps | 256000 | 256356 | 254666 |
-| Download, one limited app | 256000 | 257920 | 256520 |
+| Download, all apps | 512000 | 495706 to 512344 | 511360 to 512981 |
+| Download after changing the limit while running | 128000 | 127838 to 128269 | 128068 to 128239 |
+| Upload, shell only | 256000 | 255710 to 256478 | 229881 to 256253 |
+| Download, one limited app | 256000 | 257720 to 257920 | 241800 to 256520 |
 | Download, blocked app | 0 | 0 | 0 |
 | UDP reply reaches a blocked app | no | no | no |
 | DNS resolves through the tunnel | yes | yes | yes |
-| Full speed returns after stopping | yes | yes | yes |
 
-The largest error was 0.8%. An emulator uses a virtual network, so this says nothing about
-Wi-Fi, mobile data, battery use or Samsung's background limits.
+No result was more than 0.8% above its limit. The lowest was 10% below, an upload on Android 16. That
+row counts only the test's own upload, and other apps may have used part of the limit. An emulator
+uses a virtual network, so this says nothing about Wi-Fi, mobile data, battery use or Samsung's
+background limits.
+
+**One unexplained failure.** In the a45afa0 run on Android 16, a download that started one second after
+stopping the limiter got no data for its three seconds. The test ended there, so it isn't known when
+the connection came back or why it failed. It didn't happen again in 80 further stops, 40 on each
+version, with connections opened 0 to 1.6 seconds after stopping. The device test now stops the limiter
+five times in every run, and logs the connection's error and Android's routes if it happens again.
 
 ## Running them
 
@@ -121,7 +129,8 @@ sudo python3 host/e2e_test.py /tmp/host --delay 40 --loss 0.5
 5. Set that app to **Limited** and check that its own limit applies.
 6. With a limit active, turn Wi-Fi off so the phone moves to mobile data. Pages should load again
    within a few seconds.
-7. Press **Stop** in the notification. The speed test should be back to normal.
+7. Press **Stop** in the notification. The speed test should be back to normal. If pages don't load
+   within a few seconds, please note how long it takes and whether turning Wi-Fi off and on helps.
 
 ### Measured check, with a computer
 

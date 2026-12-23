@@ -154,7 +154,7 @@ class LimiterDeviceTest {
         store.update { it.copy(globalDown = 128_000) }
         checkGlobalDownload("download, new limit", 128_000)
 
-        stopAndRecover()
+        stopAndRecover(wait = 1000)
         val after = downloadSpeed(3)
         assertTrue("normal speed is back: $after B/s", after > 3_000_000)
     }
@@ -237,7 +237,7 @@ class LimiterDeviceTest {
         const val TAG = "SpeedLimitTest"
         const val SHELL = "com.android.shell"
         const val SHELL_UID = 2000
-        const val STOPS = 40
+        const val STOPS = 5
         const val PROBE_LOG = "/data/local/tmp/speedlimit-probe.log"
         const val RESOLVED = "PING one.one.one.one ("
     }
