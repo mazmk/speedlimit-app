@@ -1,0 +1,17 @@
+.gradle/
+build/
+.cxx/
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Signing material never belongs here
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+*.cer
+
+__pycache__/

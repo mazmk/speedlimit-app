@@ -35,7 +35,7 @@ Phase 2 of the project brief. Based on [FEASIBILITY.md](FEASIBILITY.md). Values 
 
 **Recommendation: lwIP behind a narrow interface**, so it can be swapped. Phase 4 must benchmark it before we commit, because this comparison comes from documentation and not from our own measurements. NetGuard's code can be studied but not copied: it's GPLv3.
 
-Each platform gets its own integration of the stack. The shaper, rule and accounting logic is written natively in Kotlin and Swift, and both must pass the same test scenarios. If profiling shows the Kotlin shaper is too slow, it moves into the native layer behind the same interface.
+Each platform gets its own integration of the stack, and both must pass the same test scenarios. **Updated in Phase 4:** on Android the shaper and accounting are C++ and run in the engine itself, while units, rules and tunnel membership are Kotlin. The reasons are in [NETWORKING.md](NETWORKING.md).
 
 ## 3. Packet pipeline
 
@@ -150,11 +150,10 @@ android/
   app/          Compose UI, navigation, view models
   core/         models, units, rule precedence (plain Kotlin)
   data/         Room, import and export
-  limiter/      shaper, scheduler, accounting (plain Kotlin)
-  networking/   VpnService, tunnel setup, UID lookup, native stack
+  networking/   VpnService, tunnel setup, UID lookup, C++ engine with shaper and lwIP
 ```
 
-- `limiter` and `core` have no Android dependencies, so they're tested on the JVM with a fake clock.
+- `core` has no Android dependencies and is tested on the JVM. The engine builds on Linux too, where the shaper is tested with a fake clock and the whole engine with real traffic.
 - The service runs in the app's process at first. A separate process would isolate crashes but complicates state sharing. Revisit after Phase 4.
 - The UI observes one `StateFlow<EngineState>`, published at most once per second and only while someone is watching.
 - WorkManager is used only for housekeeping such as trimming history.
