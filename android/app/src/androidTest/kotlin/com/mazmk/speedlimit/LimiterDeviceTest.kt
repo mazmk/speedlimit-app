@@ -64,7 +64,10 @@ class LimiterDeviceTest {
         script.writeText(
             """
             case ${"$"}1 in
-              down) (echo D; sleep ${"$"}3) | timeout ${"$"}3 nc ${"$"}2 8000 | wc -c ;;
+              down)
+                (echo D; sleep ${"$"}3) |
+                  (timeout ${"$"}3 nc ${"$"}2 8000 2>$PROBE_LOG
+                   echo "nc ended with ${"$"}? at ${"$"}(date +%T)" >>$PROBE_LOG) | wc -c ;;
               up) (printf T; timeout ${"$"}3 cat /dev/zero) | timeout ${"$"}3 nc ${"$"}2 8000 ;;
               udp) (echo hello; sleep 1) | timeout 2 nc -u ${"$"}2 8000 ;;
               dns) ping -c 1 -W 1 one.one.one.one 2>&1 | head -n 1 ;;
@@ -157,27 +160,38 @@ class LimiterDeviceTest {
     }
 
     /**
-     * Stops the limiter and waits until another app gets data again. The tunnel is closed by the
-     * time the service says OFF, but Android removes its routes on its own time. Each attempt is a
-     * new connection, because one that is opened too early can stay on the old route.
+     * Stops the limiter and checks that another app gets data again, on a connection opened [wait]
+     * milliseconds after the service said OFF.
      */
-    private fun stopAndRecover() {
+    private fun stopAndRecover(wait: Long = 0) {
         SpeedLimitVpnService.stop(context)
         waitFor(Status.OFF)
-        val stopped = SystemClock.elapsedRealtime()
-        var waited: Long
-        do {
-            waited = SystemClock.elapsedRealtime() - stopped
-            assertTrue("no internet $waited ms after stopping", waited < RECOVERY_MILLIS)
-        } while (downloadSpeed(1) == 0L)
-        Log.i(TAG, "internet is back: connection opened $waited ms after stopping")
+        Thread.sleep(wait)
+        val received = downloadSpeed(1)
+        if (received == 0L) {
+            Log.w(TAG, "no data $wait ms after stopping: ${shell("cat $PROBE_LOG").trim()}")
+            listOf("ip rule", "ip route show table all", "ip addr").forEach { command ->
+                shell(command).lines().forEach { Log.w(TAG, "$command: $it") }
+            }
+            Log.w(TAG, "next attempt got ${downloadSpeed(1)} B/s")
+        }
+        assertTrue("no internet $wait ms after stopping", received > 0)
     }
 
     @Test
-    fun stoppingGivesTheInternetBackEveryTime() = repeat(5) {
-        start(Config(globalDown = 128_000, includeLocalNetwork = true))
-        assertTrue(downloadSpeed(1) > 0)
-        stopAndRecover()
+    fun stoppingGivesTheInternetBackEveryTime() {
+        var failures = 0
+        repeat(STOPS) { round ->
+            start(Config(globalDown = 128_000, includeLocalNetwork = true))
+            assertTrue(downloadSpeed(1) > 0)
+            try {
+                stopAndRecover(wait = round % 5 * 400L)
+            } catch (e: AssertionError) {
+                failures++
+                Log.w(TAG, "round $round", e)
+            }
+        }
+        assertEquals("stops without internet afterwards, of $STOPS", 0, failures)
     }
 
     @Test
@@ -223,7 +237,8 @@ class LimiterDeviceTest {
         const val TAG = "SpeedLimitTest"
         const val SHELL = "com.android.shell"
         const val SHELL_UID = 2000
-        const val RECOVERY_MILLIS = 10_000L
+        const val STOPS = 40
+        const val PROBE_LOG = "/data/local/tmp/speedlimit-probe.log"
         const val RESOLVED = "PING one.one.one.one ("
     }
 }
