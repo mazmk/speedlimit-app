@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ElementTree
 
 PACKAGE = "com.mazmk.speedlimit"
 LIMIT = 64_000
+TUNNEL = "10.111.222.1"  # as in SpeedLimitVpnService
 SECONDS = 10
 
 
@@ -99,7 +100,7 @@ def main(apk, server):
     wait_for("the restart", 180, lambda: shell("getprop sys.boot_completed", check=False)
              .strip() == "1")
     # Android tells apps about the restart only some time later.
-    wait_for("the limiter", 120, lambda: "tun" in shell("ip -o link", check=False))
+    wait_for("the limiter", 120, lambda: TUNNEL in shell("ip addr", check=False))
     time.sleep(10)
     expect_limited("after a restart", server)
 

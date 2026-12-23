@@ -54,6 +54,6 @@ fi
 release=$(find "$apks" -name app-release.apk)
 if [ -n "$release" ] && ! python3 release_check.py "$release" "$server"; then
   adb exec-out screencap -p >"$out/release.png" || true
-  adb logcat -d | grep -E ' (SpeedLimit|AndroidRuntime|DEBUG) *:' | tail -n 100 || true
+  adb logcat -d | grep -E ' (SpeedLimit|AndroidRuntime|DEBUG) *:|com\.mazmk\.speedlimit' | tail -n 100 || true
   exit 1
 fi
