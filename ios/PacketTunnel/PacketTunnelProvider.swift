@@ -184,7 +184,7 @@ enum TunnelError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noSharedFolder: return "This copy was signed without the App Group that SpeedLimit's parts share."
+        case .noSharedFolder: return "This copy was signed without the App Group that speed-breaker's parts share."
         case .engineStalled: return "The limiter stopped responding, so it was turned off to restore your internet."
         }
     }

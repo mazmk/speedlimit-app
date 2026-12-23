@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SpeedLimit"
+rootProject.name = "SpeedBreaker"
 include(":app", ":core", ":data", ":networking")

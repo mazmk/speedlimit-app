@@ -70,9 +70,9 @@ GitHub's Ubuntu runners, 23 December 2026, 8 seconds per run, KB/s. The largest 
 |---|---|---|---|
 | DNS while saturated, added ms | 0.1 | 0.1 | 0.1 |
 | Unlimited download, Mbit/s | 4636.6 | 813.1 | 181.6 |
-| The same download without SpeedLimit, Mbit/s | 43805.8 | 819.8 | 66.8 |
+| The same download without speed-breaker, Mbit/s | 43805.8 | 819.8 | 66.8 |
 | Unlimited upload, Mbit/s | 3353.9 | 757.4 | 7.4 |
-| The same upload without SpeedLimit, Mbit/s | 14729.1 | 13.1 | 7.0 |
+| The same upload without speed-breaker, Mbit/s | 14729.1 | 13.1 | 7.0 |
 
 "40 ms" is the round-trip time, and loss applies in each direction. The lossy run leaves out scenarios
 that need more speed than one TCP connection reaches there. The unlimited figures describe the

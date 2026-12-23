@@ -1,4 +1,4 @@
-## iPhone: `SpeedLimit-ios-unsigned.ipa`
+## iPhone: `speed-breaker-ios-unsigned.ipa`
 
 Needs iOS 17 or later. **This is an untested prototype: it hasn't run on a real iPhone yet.**
 

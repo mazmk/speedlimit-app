@@ -1,4 +1,4 @@
-# SpeedLimit: architecture
+# speed-breaker: architecture
 
 Phase 2 of the project brief, updated on 23 December 2026 to match release 0.2.0. Based on [FEASIBILITY.md](FEASIBILITY.md).
 
@@ -177,7 +177,7 @@ android/
 
 ```
 ios/
-  SpeedLimit/     SwiftUI app
+  SpeedBreaker/   SwiftUI app
   PacketTunnel/   NEPacketTunnelProvider extension: all speed limits
   FilterData/     NEFilterDataProvider extension: identifies and blocks apps
   FilterControl/  NEFilterControlProvider extension: passes identities on
@@ -233,7 +233,7 @@ Android uses Room. The iOS prototype stores limits, app rules and the list of ap
 
 ## 10. States and failure behaviour
 
-**Principle: fail open.** If the engine can't work, the tunnel closes and normal internet returns. SpeedLimit is a utility and not a security product, and losing connectivity is worse than losing a limit. The app must say clearly that restrictions, **including blocks**, are off.
+**Principle: fail open.** If the engine can't work, the tunnel closes and normal internet returns. speed-breaker is a utility and not a security product, and losing connectivity is worse than losing a limit. The app must say clearly that restrictions, **including blocks**, are off.
 
 The exception is Android's "Block connections without VPN". If the user enables it, the system cuts internet when our tunnel stops. The app detects it and explains how to turn it off.
 

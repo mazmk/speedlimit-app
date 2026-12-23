@@ -13,7 +13,7 @@ public enum AppIdentifier {
 
     /// The app's own identifier, also when called from one of its extensions.
     public static let ownApp: String = {
-        let identifier = Bundle.main.bundleIdentifier ?? "com.mazmk.speedlimit"
+        let identifier = Bundle.main.bundleIdentifier ?? "com.mazmk.speedbreaker"
         guard Bundle.main.bundleURL.pathExtension == "appex", let dot = identifier.lastIndex(of: ".") else { return identifier }
         return String(identifier[..<dot])
     }()

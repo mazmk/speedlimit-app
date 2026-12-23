@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace speedlimit {
+namespace speedbreaker {
 
 namespace {
 constexpr size_t kMinQuantum = 1400;
@@ -175,4 +175,4 @@ Nanos Shaper::nextWake(Nanos now) {
   return std::max(earliest, global_.readyAt(now));
 }
 
-}  // namespace speedlimit
+}  // namespace speedbreaker

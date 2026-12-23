@@ -14,7 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace speedlimit {
+namespace speedbreaker {
 
 using Nanos = int64_t;
 constexpr Nanos kMillis = 1'000'000;
@@ -120,4 +120,4 @@ class Shaper {
   size_t cursor_ = 0;
 };
 
-}  // namespace speedlimit
+}  // namespace speedbreaker

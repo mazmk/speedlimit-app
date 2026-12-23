@@ -71,28 +71,28 @@ jobs:
             KEY_ALIAS=temporary
             echo "::add-mask::$KEYSTORE_PASSWORD"
             keytool -genkeypair -keystore "$keystore" -storepass "$KEYSTORE_PASSWORD" \
-              -alias $KEY_ALIAS -keyalg RSA -keysize 3072 -validity 10000 -dname CN=SpeedLimit
+              -alias $KEY_ALIAS -keyalg RSA -keysize 3072 -validity 10000 -dname CN=speed-breaker
             echo "**This APK is signed with a one-time key.** To install it over another version," \
               "uninstall that one first, which also deletes its settings." \
               "docs/RELEASES.md explains how to set a permanent key." > out/android-install-notes.md
           fi
           {
-            echo "SPEEDLIMIT_KEYSTORE=$keystore"
-            echo "SPEEDLIMIT_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "SPEEDLIMIT_KEY_ALIAS=$KEY_ALIAS"
+            echo "SPEEDBREAKER_KEYSTORE=$keystore"
+            echo "SPEEDBREAKER_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "SPEEDBREAKER_KEY_ALIAS=$KEY_ALIAS"
           } >> "$GITHUB_ENV"
       - name: Test and build
         working-directory: android
         run: ./gradlew :core:test :app:assembleRelease -PbuildNumber=${{ needs.version.outputs.build_number }} --no-configuration-cache
       - name: Check the signature
         run: |
-          apk=out/SpeedLimit-android-${{ needs.version.outputs.version }}.apk
+          apk=out/speed-breaker-android-${{ needs.version.outputs.version }}.apk
           cp android/app/build/outputs/apk/release/app-release.apk "$apk"
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$tools" verify --print-certs "$apk"
       - uses: actions/upload-artifact@v7
         with:
-          name: speedlimit-android-apk
+          name: speed-breaker-android-apk
           path: out/*
 
   ios:
@@ -132,4 +132,4 @@ jobs:
           prerelease=()
           [[ $VERSION == 0.* ]] && prerelease=(--prerelease)
           gh release create "v$VERSION" "${apps[@]}" SHA256SUMS.txt --target "$GITHUB_SHA" \
-            --title "SpeedLimit $VERSION" --notes-file notes.md --generate-notes "${prerelease[@]}"
+            --title "speed-breaker $VERSION" --notes-file notes.md --generate-notes "${prerelease[@]}"

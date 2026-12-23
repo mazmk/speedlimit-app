@@ -7,7 +7,7 @@
 
 #include "../engine/engine.h"
 
-using namespace speedlimit;
+using namespace speedbreaker;
 
 namespace {
 
@@ -132,7 +132,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
 }
 
 #define METHOD(type, name) \
-  JNIEXPORT type JNICALL Java_com_mazmk_speedlimit_networking_NativeEngine_##name
+  JNIEXPORT type JNICALL Java_com_mazmk_speedbreaker_networking_NativeEngine_##name
 
 METHOD(jlong, nativeStart)
 (JNIEnv* env, jobject, jint tunFd, jint mtu, jobjectArray virtualDns, jobjectArray dnsServers,

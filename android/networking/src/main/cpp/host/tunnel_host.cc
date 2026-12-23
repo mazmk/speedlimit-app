@@ -25,7 +25,7 @@
 
 #include "../engine/engine.h"
 
-using namespace speedlimit;
+using namespace speedbreaker;
 
 namespace {
 

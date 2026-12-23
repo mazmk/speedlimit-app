@@ -12,7 +12,7 @@ public final class Engine {
         public var mtu = 1500
         public var maximumConnections = 512
         /// Bundle identifier of the app itself.
-        public var ownApp = "com.mazmk.speedlimit"
+        public var ownApp = "com.mazmk.speedbreaker"
         /// Changes where connections really go. Only tests use it.
         var dial: (Endpoint) -> Endpoint = { $0 }
 
@@ -89,7 +89,7 @@ public final class Engine {
     public func start() {
         Self.raiseSocketLimit()
         let thread = Thread { [self] in run() }
-        thread.name = "SpeedLimit engine"
+        thread.name = "speed-breaker engine"
         thread.qualityOfService = .userInitiated
         thread.start()
     }

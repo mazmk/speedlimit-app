@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace speedlimit {
+namespace speedbreaker {
 
 struct IpAddress {
   uint8_t bytes[16] = {};
@@ -78,4 +78,4 @@ std::vector<uint8_t> buildTcpReset(const Packet& syn);
 // Tells the sender of a UDP packet that it was refused ("port unreachable").
 std::vector<uint8_t> buildUnreachable(const Packet& original);
 
-}  // namespace speedlimit
+}  // namespace speedbreaker

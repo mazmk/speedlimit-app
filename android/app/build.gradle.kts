@@ -6,13 +6,13 @@ plugins {
 val appVersion = rootProject.file("../VERSION").readText().trim()
 
 android {
-    namespace = "com.mazmk.speedlimit"
+    namespace = "com.mazmk.speedbreaker"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
-        applicationId = "com.mazmk.speedlimit"
+        applicationId = "com.mazmk.speedbreaker"
         minSdk = 29
         targetSdk = 36
         versionName = appVersion
@@ -21,13 +21,13 @@ android {
     }
 
     // The release key comes from the environment and is never stored in the repository.
-    val keystore = providers.environmentVariable("SPEEDLIMIT_KEYSTORE").orNull
+    val keystore = providers.environmentVariable("SPEEDBREAKER_KEYSTORE").orNull
     signingConfigs {
         if (keystore != null) {
             create("release") {
                 storeFile = file(keystore)
-                storePassword = providers.environmentVariable("SPEEDLIMIT_KEYSTORE_PASSWORD").get()
-                keyAlias = providers.environmentVariable("SPEEDLIMIT_KEY_ALIAS").get()
+                storePassword = providers.environmentVariable("SPEEDBREAKER_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("SPEEDBREAKER_KEY_ALIAS").get()
                 keyPassword = storePassword
             }
         }

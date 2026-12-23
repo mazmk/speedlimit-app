@@ -1,4 +1,4 @@
-# SpeedLimit: compatibility
+# speed-breaker: compatibility
 
 Research date: 23 December 2026, updated the same day to match release 0.2.0. For personal use on the owner's own devices, a Galaxy A55 and an iPhone 12. Reasoning and sources for platform limits are in [FEASIBILITY.md](FEASIBILITY.md).
 
@@ -27,7 +27,7 @@ Compile SDK 37 is needed because Compose 1.12 requires it. Target 36 postpones t
 
 ## 3. Android by version
 
-| Version | API | What changes for SpeedLimit |
+| Version | API | What changes for speed-breaker |
 |---|---|---|
 | 10 | 29 | Everything works. DNS isn't attributable to an app, so a blocked app can still resolve names but can't connect |
 | 11 | 30 | DNS lookups carry the requesting app's UID. Package visibility rules begin, so `QUERY_ALL_PACKAGES` is declared |
@@ -60,7 +60,7 @@ App Store minimums don't apply. If the owner's iPhone runs an older version, the
 
 ## 5. iOS by version
 
-| Version | What changes for SpeedLimit |
+| Version | What changes for speed-breaker |
 |---|---|
 | 17, 18 | Design as described in FEASIBILITY.md, section 4 |
 | 26 | Tunnel memory limit reported as unchanged at 50 MiB |

@@ -6,7 +6,7 @@
 
 #include <algorithm>
 
-namespace speedlimit {
+namespace speedbreaker {
 
 namespace {
 
@@ -269,4 +269,4 @@ std::vector<uint8_t> buildUnreachable(const Packet& original) {
                    message.size());
 }
 
-}  // namespace speedlimit
+}  // namespace speedbreaker

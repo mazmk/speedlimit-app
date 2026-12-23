@@ -1,4 +1,4 @@
-# SpeedLimit: feasibility report
+# speed-breaker: feasibility report
 
 Research date: 23 December 2026. Covers Phase 1 of the project brief. Updated the same day, after release 0.2.0.
 
@@ -47,7 +47,7 @@ For the owner's own devices. **The iOS column assumes a development-signed build
 
 `VpnService` creates a virtual network interface. Apps' outgoing IP packets arrive on a file descriptor, and packets written back are delivered to the apps **[Documented]**. No remote server is required by the API.
 
-An app cannot simply re-send raw IP packets without root. SpeedLimit must therefore **end each TCP and UDP flow locally** in a user-space network stack, then open a normal socket to the real destination. Each of those sockets is passed to `protect()`, so its traffic doesn't loop back into the tunnel.
+An app cannot simply re-send raw IP packets without root. speed-breaker must therefore **end each TCP and UDP flow locally** in a user-space network stack, then open a normal socket to the real destination. Each of those sockets is passed to `protect()`, so its traffic doesn't loop back into the tunnel.
 
 This suits rate limiting well. To slow a download, the engine stops reading from the real socket. The kernel's receive window fills and the server slows down, with no dropped TCP packets and no growing queue.
 
