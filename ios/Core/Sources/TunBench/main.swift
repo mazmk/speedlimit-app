@@ -77,6 +77,22 @@ func measure(_ clients: [Client]) -> [Double] {
     return zip(before, after).map { Double($1 - $0) / elapsed }
 }
 
+if ProcessInfo.processInfo.environment["DIAG"] != nil {
+    configure { _ in }
+    let client = try Client(.upload, host())
+    client.start()
+    for _ in 0..<14 {
+        let b = servers.received, p = diagPackets, r = diagBatches, w = diagWrites
+        var u0 = rusage(); getrusage(RUSAGE_SELF, &u0)
+        Thread.sleep(forTimeInterval: 1)
+        var u1 = rusage(); getrusage(RUSAGE_SELF, &u1)
+        func t(_ x: timeval) -> Double { Double(x.tv_sec) + Double(x.tv_usec) / 1e6 }
+        print("DIAG MB/s", Double(servers.received - b) / 1e6, "packets", diagPackets - p, "batches", diagBatches - r, "writes", diagWrites - w,
+              "user", t(u1.ru_utime) - t(u0.ru_utime), "sys", t(u1.ru_stime) - t(u0.ru_stime))
+    }
+    exit(0)
+}
+
 // MARK: Global limits
 
 for limit in [64_000, 512_000, 5_000_000] {
