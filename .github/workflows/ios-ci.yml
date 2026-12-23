@@ -24,12 +24,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # One job for all tests, because free Mac runners are scarce. Intel ones wait in a separate queue,
-  # so the tests don't compete with the IPA.
+  # Intel Macs wait in a separate queue, so these tests don't compete with the app for a machine.
   test:
-    name: Tests and launch
+    name: Engine tests
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Unit tests
@@ -42,28 +41,6 @@ jobs:
           sudo .build/release/TunBench | tee bench.txt
           { echo '### Engine measurements on this Mac runner, not on an iPhone'; echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
         shell: bash
-      - name: Launch in the simulator and take a screenshot
-        if: always()
-        working-directory: ios
-        run: |
-          device="$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
-          xcrun simctl boot "$device" &
-          xcodebuild build -quiet -project SpeedLimit.xcodeproj -scheme SpeedLimit -configuration Debug \
-            -destination "id=$device" -derivedDataPath build
-          wait
-          xcrun simctl bootstatus "$device"
-          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/SpeedLimit.app
-          xcrun simctl launch "$device" com.mazmk.speedlimit
-          sleep 15
-          xcrun simctl io "$device" screenshot screenshot.png
-          sips -Z 900 -s format jpeg screenshot.png --out small.jpg >/dev/null && echo "IMG:$(base64 -i small.jpg | tr -d '\n')" # temporary
-          # Still running means it didn't crash.
-          xcrun simctl spawn "$device" launchctl list | grep com.mazmk.speedlimit
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: ios-screenshot
-          path: ios/screenshot.png
 
   app:
     name: App and unsigned IPA
@@ -85,3 +62,26 @@ jobs:
           name: speedlimit-ios-ipa
           path: artifact/
           if-no-files-found: error
+      - name: Launch in the simulator and take a screenshot
+        if: inputs.version == '' # the pull request covers it for releases
+        timeout-minutes: 15
+        working-directory: ios
+        run: |
+          device="$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
+          xcrun simctl boot "$device" &
+          xcodebuild build -quiet -project SpeedLimit.xcodeproj -scheme SpeedLimit -configuration Debug \
+            -destination "id=$device" -derivedDataPath build
+          wait
+          xcrun simctl bootstatus "$device"
+          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/SpeedLimit.app
+          xcrun simctl launch "$device" com.mazmk.speedlimit
+          sleep 15
+          xcrun simctl io "$device" screenshot screenshot.png
+          sips -Z 900 -s format jpeg screenshot.png --out small.jpg >/dev/null && echo "IMG:$(base64 -i small.jpg | tr -d '\n')" # temporary
+          # Still running means it didn't crash.
+          xcrun simctl spawn "$device" launchctl list | grep com.mazmk.speedlimit
+      - uses: actions/upload-artifact@v7
+        if: inputs.version == ''
+        with:
+          name: ios-screenshot
+          path: ios/screenshot.png
