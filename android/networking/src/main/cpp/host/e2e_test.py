@@ -452,11 +452,12 @@ def per_app_limits(w):
 def app_limit_without_global(w):
     w.command(f"rules 0 0 {APP_A}:{200 * KB}:{100 * KB}")
     down, up = w.start("down", APP_A), w.start("up", APP_A)
-    free = w.run("down", APP_B, seconds=3)[0]
+    others = [w.start("down", APP_B, seconds=3) for _ in range(8)]
+    free = sum(w.result(p)[0] for p in others)
     check_rate("App limit only, download", w.result(down)[0], 200 * KB, 0.05)
     check_rate("App limit only, upload", w.result(up)[0], 100 * KB, 0.05)
-    # Five times the limited app at least. With delay or loss, one new connection may not get much
-    # further in three seconds: see "without SpeedLimit" in the report for the bare network.
+    # Five times the limited app at least. On a lossy network one connection gets only about 600 KB/s
+    # with or without SpeedLimit, which is why the other app uses several.
     enough = 1000 * KB if w.options.loss or w.options.delay else 5000 * KB
     assert free > enough, f"unlimited app got only {free / KB:.0f} KB/s"
 
