@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.mazmk.speedlimit.data"
+    namespace = "com.mazmk.speedbreaker.data"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }

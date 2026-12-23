@@ -148,14 +148,14 @@ final class SharedTests: XCTestCase {
 
     func testDevelopmentProfileWithNetworkPermission() throws {
         let info = try XCTUnwrap(SigningInfo(profile: profile(
-            groups: ["group.com.mazmk.speedlimit"], extensions: ["packet-tunnel-provider", "content-filter-provider"], debug: true)))
+            groups: ["group.com.mazmk.speedbreaker"], extensions: ["packet-tunnel-provider", "content-filter-provider"], debug: true)))
         XCTAssertTrue(info.canRunTunnel)
         XCTAssertTrue(info.canRunFilter)
         XCTAssertEqual(info.expires, Date(timeIntervalSince1970: 1_800_000_000))
     }
 
     func testFreeAccountProfileCannotLimit() throws {
-        let info = try XCTUnwrap(SigningInfo(profile: profile(groups: ["group.com.mazmk.speedlimit.TEAM123456"], extensions: nil, debug: true)))
+        let info = try XCTUnwrap(SigningInfo(profile: profile(groups: ["group.com.mazmk.speedbreaker.TEAM123456"], extensions: nil, debug: true)))
         XCTAssertFalse(info.canRunTunnel)
         XCTAssertFalse(info.canRunFilter)
     }
@@ -171,9 +171,9 @@ final class SharedTests: XCTestCase {
     func testRenamedGroupIsFoundInEveryExtension() {
         // Impactor adds the team, and one extra group for each bundle.
         for bundle in ["", ".PacketTunnel", ".FilterControl"] {
-            let info = SigningInfo(appGroups: ["group.com.mazmk.speedlimit\(bundle).TEAM123456", "group.com.mazmk.speedlimit.TEAM123456"],
+            let info = SigningInfo(appGroups: ["group.com.mazmk.speedbreaker\(bundle).TEAM123456", "group.com.mazmk.speedbreaker.TEAM123456"],
                                    networkExtensions: [], isDevelopment: true, expires: nil)
-            XCTAssertEqual(info.sharedGroup, "group.com.mazmk.speedlimit.TEAM123456")
+            XCTAssertEqual(info.sharedGroup, "group.com.mazmk.speedbreaker.TEAM123456")
         }
     }
 

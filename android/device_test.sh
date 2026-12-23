@@ -20,7 +20,7 @@ fi
 python3 networking/src/main/cpp/host/e2e_test.py --server >"$out/server.log" 2>&1 &
 trap 'kill $!' EXIT
 
-app=com.mazmk.speedlimit.debug
+app=com.mazmk.speedbreaker.debug
 # A freshly booted emulator can restart its system services once more.
 until adb shell pm path android 2>/dev/null | grep -q '^package:' && sleep 5 &&
   adb install -r "$(find "$apks" -name app-debug.apk)"; do
@@ -31,10 +31,10 @@ adb logcat -c
 adb shell am instrument -w -e server "$server" \
   $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/result.txt" || true
 adb logcat -d >"$out/logcat.txt" || true
-grep -E 'SpeedLimitTest' "$out/logcat.txt" || true
+grep -E 'SpeedBreakerTest' "$out/logcat.txt" || true
 
 # A look at the app itself, with the limiter off.
-adb shell am start -W -n $app/com.mazmk.speedlimit.MainActivity >/dev/null || true
+adb shell am start -W -n $app/com.mazmk.speedbreaker.MainActivity >/dev/null || true
 sleep 3
 adb exec-out screencap -p >"$out/screen.png" || true
 for tab in Apps Activity Settings; do
@@ -45,8 +45,8 @@ done
 
 # "am instrument" exits with 0 even when tests fail.
 if ! grep -q '^OK (' "$out/result.txt"; then
-  echo "What Android and SpeedLimit logged about the network:"
-  grep -E ' (SpeedLimit[A-Za-z]*|Vpn|VpnService|ConnectivityService|netd|Netd|AndroidRuntime) *:' \
+  echo "What Android and speed-breaker logged about the network:"
+  grep -E ' (SpeedBreaker[A-Za-z]*|Vpn|VpnService|ConnectivityService|netd|Netd|AndroidRuntime) *:' \
     "$out/logcat.txt" | tail -n 300 || true
   exit 1
 fi
@@ -54,6 +54,6 @@ fi
 release=$(find "$apks" -name app-release.apk)
 if [ -n "$release" ] && ! python3 release_check.py "$release" "$server"; then
   adb exec-out screencap -p >"$out/release.png" || true
-  adb logcat -d | grep -E ' (SpeedLimit|AndroidRuntime|DEBUG) *:|com\.mazmk\.speedlimit' | tail -n 100 || true
+  adb logcat -d | grep -E ' (SpeedBreaker|AndroidRuntime|DEBUG) *:|com\.mazmk\.speedbreaker' | tail -n 100 || true
   exit 1
 fi

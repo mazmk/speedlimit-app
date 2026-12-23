@@ -13,7 +13,7 @@ Pushes that leave `VERSION` alone publish nothing.
 - **Version:** semantic versioning, shared by Android and iOS. 0.x versions are marked as pre-releases.
 - **Build number:** the number of commits on `main`. Android uses it as the version code.
 
-Each release has `SpeedLimit-android-<version>.apk`, `SpeedLimit-ios-unsigned.ipa` and
+Each release has `speed-breaker-android-<version>.apk`, `speed-breaker-ios-unsigned.ipa` and
 `SHA256SUMS.txt`. If either app fails to build, nothing is published. The IPA is built by
 `ios-ci.yml` and isn't signed, see [the iPhone install notes](../ios/ios-install-notes.md).
 
@@ -28,9 +28,9 @@ fine, but the older version has to be uninstalled first, which deletes its setti
 To set a permanent key, run this once on a computer with Java, and choose your own password:
 
 ```sh
-keytool -genkeypair -keystore speedlimit.jks -alias speedlimit \
-  -keyalg RSA -keysize 4096 -validity 10000 -dname CN=SpeedLimit
-base64 < speedlimit.jks | tr -d '\n'
+keytool -genkeypair -keystore speedbreaker.jks -alias speedbreaker \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname CN=speed-breaker
+base64 < speedbreaker.jks | tr -d '\n'
 ```
 
 Then add three secrets under **Settings > Secrets and variables > Actions**:
@@ -39,7 +39,7 @@ Then add three secrets under **Settings > Secrets and variables > Actions**:
 |---|---|
 | `ANDROID_KEYSTORE_BASE64` | The output of the second command |
 | `ANDROID_KEYSTORE_PASSWORD` | The password |
-| `ANDROID_KEY_ALIAS` | `speedlimit` |
+| `ANDROID_KEY_ALIAS` | `speedbreaker` |
 
-Keep a copy of `speedlimit.jks` and the password somewhere safe. They can't be read back from GitHub,
+Keep a copy of `speedbreaker.jks` and the password somewhere safe. They can't be read back from GitHub,
 and must never be committed.

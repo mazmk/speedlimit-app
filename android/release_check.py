@@ -15,9 +15,9 @@ import sys
 import time
 import xml.etree.ElementTree as ElementTree
 
-PACKAGE = "com.mazmk.speedlimit"
+PACKAGE = "com.mazmk.speedbreaker"
 LIMIT = 64_000
-TUNNEL = "10.111.222.1"  # as in SpeedLimitVpnService
+TUNNEL = "10.111.222.1"  # as in SpeedBreakerVpnService
 SECONDS = 10
 
 

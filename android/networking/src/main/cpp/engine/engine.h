@@ -13,7 +13,7 @@
 #include "packet.h"
 #include "shaper.h"
 
-namespace speedlimit {
+namespace speedbreaker {
 
 constexpr int kUnknownUid = -1;
 
@@ -92,4 +92,4 @@ class Engine {
   std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace speedlimit
+}  // namespace speedbreaker

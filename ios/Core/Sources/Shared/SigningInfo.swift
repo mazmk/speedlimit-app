@@ -5,7 +5,7 @@ import Foundation
 /// Sideloading tools rename the bundle identifier and the App Group, so neither can be a constant.
 /// The profile also says whether iOS will run the tunnel and the filter at all.
 public struct SigningInfo: Equatable {
-    public static let baseGroup = "group.com.mazmk.speedlimit"
+    public static let baseGroup = "group.com.mazmk.speedbreaker"
 
     public var appGroups: [String]
     public var networkExtensions: [String]

@@ -4,7 +4,7 @@ import PackageDescription
 // Everything except the app's screens and the thin extension classes lives here, so it can be
 // built and tested on a computer without a phone.
 let package = Package(
-    name: "SpeedLimitCore",
+    name: "SpeedBreakerCore",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "Shared", targets: ["Shared"]),

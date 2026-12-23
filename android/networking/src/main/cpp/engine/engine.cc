@@ -36,7 +36,7 @@ extern "C" u32_t sys_now(void) {
 // lwIP asks for its timer here. The engine checks for itself, see tcpTimerNeeded().
 extern "C" void tcp_timer_needed(void) {}
 
-namespace speedlimit {
+namespace speedbreaker {
 
 namespace {
 
@@ -1448,4 +1448,4 @@ void Engine::onNetworkChanged(std::vector<std::string> dnsServers, bool resetFlo
 
 bool Engine::stats(Stats* out, int timeoutMs) { return impl_->stats(out, timeoutMs); }
 
-}  // namespace speedlimit
+}  // namespace speedbreaker

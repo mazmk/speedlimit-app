@@ -54,12 +54,12 @@ jobs:
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           ios/scripts/build-ipa.sh "$VERSION" "$BUILD_NUMBER"
-          unzip -l ios/build/SpeedLimit-ios-unsigned.ipa
+          unzip -l ios/build/speed-breaker-ios-unsigned.ipa
           mkdir artifact
-          cp ios/build/SpeedLimit-ios-unsigned.ipa ios/ios-install-notes.md artifact/
+          cp ios/build/speed-breaker-ios-unsigned.ipa ios/ios-install-notes.md artifact/
       - uses: actions/upload-artifact@v7
         with:
-          name: speedlimit-ios-ipa
+          name: speed-breaker-ios-ipa
           path: artifact/
           if-no-files-found: error
 
@@ -77,19 +77,19 @@ jobs:
           step() { echo "$(date +%T) $*"; }
           device="$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
           step building
-          xcodebuild build -quiet -project SpeedLimit.xcodeproj -scheme SpeedLimit -configuration Debug \
+          xcodebuild build -quiet -project SpeedBreaker.xcodeproj -scheme SpeedBreaker -configuration Debug \
             -destination "id=$device" -derivedDataPath build
           step starting the simulator
           xcrun simctl bootstatus "$device" -b
           step installing
-          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/SpeedLimit.app
+          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/SpeedBreaker.app
           step launching
-          xcrun simctl launch "$device" com.mazmk.speedlimit
+          xcrun simctl launch "$device" com.mazmk.speedbreaker
           sleep 30
           step taking a screenshot
           xcrun simctl io "$device" screenshot screenshot.png
           # Still running means it didn't crash.
-          xcrun simctl spawn "$device" launchctl list | grep com.mazmk.speedlimit
+          xcrun simctl spawn "$device" launchctl list | grep com.mazmk.speedbreaker
       - uses: actions/upload-artifact@v7
         if: always()
         with:
