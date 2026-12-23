@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- INTERNET carries other apps' traffic. SpeedLimit itself contacts no server. -->
+    <!-- INTERNET carries other apps' traffic. speed-breaker itself contacts no server. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Needed on Android 10 and 11 to follow the best network that isn't a VPN. -->
@@ -16,7 +16,7 @@
         <!-- systemExempted is open to VPN apps, which hold the VPN consent instead of an alarm
              permission. Lint knows only the alarm case. -->
         <service
-            android:name=".SpeedLimitVpnService"
+            android:name=".SpeedBreakerVpnService"
             android:exported="false"
             android:foregroundServiceType="systemExempted"
             android:permission="android.permission.BIND_VPN_SERVICE"
@@ -28,8 +28,8 @@
         <service
             android:name=".LimiterTileService"
             android:exported="true"
-            android:icon="@drawable/speedlimit_ic_notification"
-            android:label="@string/speedlimit_vpn_name"
+            android:icon="@drawable/speedbreaker_ic_notification"
+            android:label="@string/speedbreaker_vpn_name"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

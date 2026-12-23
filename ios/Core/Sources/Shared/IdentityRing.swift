@@ -36,7 +36,7 @@ public enum IdentityRing {
     static let slots = 256
     static let slotSize = 512
     /// Posted across processes after each record.
-    public static let notification = "com.mazmk.speedlimit.identity"
+    public static let notification = "com.mazmk.speedbreaker.identity"
 
     /// Only one process may write.
     public final class Writer {

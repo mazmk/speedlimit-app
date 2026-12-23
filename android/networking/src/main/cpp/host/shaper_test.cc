@@ -6,7 +6,7 @@
 
 #include "check.h"
 
-using namespace speedlimit;
+using namespace speedbreaker;
 
 namespace {
 

@@ -78,11 +78,11 @@ jobs:
           password=$(openssl rand -hex 16)
           echo "::add-mask::$password"
           keytool -genkeypair -keystore "$RUNNER_TEMP/ci.keystore" -storepass "$password" \
-            -alias ci -keyalg RSA -keysize 2048 -dname CN=SpeedLimit-CI
+            -alias ci -keyalg RSA -keysize 2048 -dname CN=speed-breaker-CI
           {
-            echo "SPEEDLIMIT_KEYSTORE=$RUNNER_TEMP/ci.keystore"
-            echo "SPEEDLIMIT_KEYSTORE_PASSWORD=$password"
-            echo "SPEEDLIMIT_KEY_ALIAS=ci"
+            echo "SPEEDBREAKER_KEYSTORE=$RUNNER_TEMP/ci.keystore"
+            echo "SPEEDBREAKER_KEYSTORE_PASSWORD=$password"
+            echo "SPEEDBREAKER_KEY_ALIAS=ci"
           } >> "$GITHUB_ENV"
       - run: ./gradlew :core:test testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
       - uses: actions/upload-artifact@v7

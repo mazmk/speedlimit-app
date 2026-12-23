@@ -1,3 +1,3 @@
 # Called by name from jni.cc.
--keep class com.mazmk.speedlimit.networking.NativeEngine { *; }
--keep interface com.mazmk.speedlimit.networking.NativeEngine$Callbacks { *; }
+-keep class com.mazmk.speedbreaker.networking.NativeEngine { *; }
+-keep interface com.mazmk.speedbreaker.networking.NativeEngine$Callbacks { *; }

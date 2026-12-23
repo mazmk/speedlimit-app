@@ -19,7 +19,7 @@ public struct TunnelStatus: Codable, Equatable {
         public var byDestination = 0
         /// Two apps fitted, so none was chosen.
         public var ambiguous = 0
-        /// The filter named SpeedLimit for another app's connection.
+        /// The filter named speed-breaker for another app's connection.
         public var misnamed = 0
         /// Records without a local port, and without a numeric address.
         public var recordsWithoutPort = 0

@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SpeedLimit</string>
+    <string name="app_name">speed-breaker</string>
     <string name="status_off">Off. All apps have normal internet.</string>
     <string name="status_permission">Android needs your permission to set up the local VPN.</string>
     <string name="status_starting">Starting…</string>
     <string name="status_active">Active. Traffic is processed on this phone.</string>
     <string name="status_waiting">Waiting for a network connection.</string>
-    <string name="problem_another_vpn">Stopped. Another VPN took over, or SpeedLimit was disconnected in the system settings. Only one VPN can run at a time.</string>
+    <string name="problem_another_vpn">Stopped. Another VPN took over, or speed-breaker was disconnected in the system settings. Only one VPN can run at a time.</string>
     <string name="problem_tunnel">Android refused to create the tunnel. Restart the phone if this happens again.</string>
     <string name="problem_engine">The engine failed and was stopped. Your internet is back to normal, and limits and blocks are off. Turn the switch on to try again.</string>
     <string name="problem_stalled">The engine stopped responding and was closed. Your internet is back to normal, and limits and blocks are off.</string>
-    <string name="problem_crashing">SpeedLimit stopped several times in a few minutes and is staying off. Limits and blocks are off.</string>
+    <string name="problem_crashing">speed-breaker stopped several times in a few minutes and is staying off. Limits and blocks are off.</string>
     <string name="limiter">Limiter</string>
-    <string name="consent_title">How SpeedLimit works</string>
-    <string name="consent_text">SpeedLimit uses Android\'s VPN permission to pass your apps\' traffic through a limiter on this phone. There is no VPN server, and nothing about your traffic leaves the phone. SpeedLimit only remembers how much data each app used, and you can clear that in the settings.\n\nAndroid shows a key icon while it runs, and counts other apps\' data and battery use under SpeedLimit.</string>
+    <string name="consent_title">How speed-breaker works</string>
+    <string name="consent_text">speed-breaker uses Android\'s VPN permission to pass your apps\' traffic through a limiter on this phone. There is no VPN server, and nothing about your traffic leaves the phone. speed-breaker only remembers how much data each app used, and you can clear that in the settings.\n\nAndroid shows a key icon while it runs, and counts other apps\' data and battery use under speed-breaker.</string>
     <string name="continue_button">Continue</string>
     <string name="cancel">Cancel</string>
     <string name="download">Download</string>
@@ -135,7 +135,7 @@
     <string name="notifications_on">Allowed. The limiter\'s notification has a Stop button.</string>
     <string name="notifications_off">Off. The limiter works, but without a Stop button in a notification.</string>
     <string name="your_data">Your data</string>
-    <string name="privacy_text">SpeedLimit has no account, server, ads or analytics. Your settings, and how much data each app used, stay on this phone.</string>
+    <string name="privacy_text">speed-breaker has no account, server, ads or analytics. Your settings, and how much data each app used, stay on this phone.</string>
     <string name="export_settings">Export settings</string>
     <string name="export_settings_text">Saves limits and app rules to a file.</string>
     <string name="import_settings">Import settings</string>
@@ -143,7 +143,7 @@
     <string name="exported">Settings exported.</string>
     <string name="export_failed">The file couldn\'t be written.</string>
     <string name="imported">Settings imported.</string>
-    <string name="import_failed">This isn\'t a SpeedLimit settings file, or it\'s from a newer version. Nothing was changed.</string>
+    <string name="import_failed">This isn\'t a speed-breaker settings file, or it\'s from a newer version. Nothing was changed.</string>
     <string name="clear_history">Clear usage history</string>
     <string name="clear_history_text">Deletes the record of how much data each app used.</string>
     <string name="reset">Reset configuration</string>
@@ -152,7 +152,7 @@
     <string name="about">About</string>
     <string name="version">Version</string>
     <string name="licences">Open-source licences</string>
-    <string name="licences_text">SpeedLimit uses AndroidX, Jetpack Compose, Kotlin and kotlinx libraries under the Apache License 2.0, and lwIP under this licence:</string>
+    <string name="licences_text">speed-breaker uses AndroidX, Jetpack Compose, Kotlin and kotlinx libraries under the Apache License 2.0, and lwIP under this licence:</string>
     <string name="screen_missing">This phone doesn\'t have that screen.</string>
     <plurals name="limited_apps">
         <item quantity="one">%d app limited</item>

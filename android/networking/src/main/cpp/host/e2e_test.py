@@ -4,7 +4,7 @@
     e2e_test.py <build dir> [--seconds N] [--delay MS] [--loss PERCENT] [--report FILE] [name...]
 
 With --loss, name only scenarios whose limits are below what TCP itself reaches on such a network.
-At 40 ms and 0.5% loss, one connection gets about 600 KB/s with or without SpeedLimit.
+At 40 ms and 0.5% loss, one connection gets about 600 KB/s with or without speed-breaker.
 
 Each scenario builds its own world out of network namespaces:
 
@@ -461,7 +461,7 @@ def app_limit_without_global(w):
     check_rate("App limit only, download", w.result(down)[0], 200 * KB, 0.05)
     check_rate("App limit only, upload", w.result(up)[0], 100 * KB, 0.05)
     # Five times the limited app at least. On a lossy network one connection gets only about 600 KB/s
-    # with or without SpeedLimit, which is why the other app uses several.
+    # with or without speed-breaker, which is why the other app uses several.
     enough = 1000 * KB if w.options.loss or w.options.delay else 5000 * KB
     assert free > enough, f"unlimited app got only {free / KB:.0f} KB/s"
 
@@ -620,7 +620,7 @@ def unlimited_throughput(w):
         speed = w.result(process)[0] * 8 / 1e6
         load = (cpu() - before) / os.sysconf("SC_CLK_TCK") / 5 * 100
         ROWS.append((f"Unlimited {kind}load, Mbit/s (engine CPU {load:.0f}%)", 0, speed, 0, 0))
-        ROWS.append((f"The same {kind}load without SpeedLimit, Mbit/s", 0, direct, 0, 0))
+        ROWS.append((f"The same {kind}load without speed-breaker, Mbit/s", 0, direct, 0, 0))
         # What a single connection reaches on a lossy network is up to chance and to TCP itself.
         if not w.options.sanitized and not w.options.loss:
             # The server's own view tells which side held the transfer back.

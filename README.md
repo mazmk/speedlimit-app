@@ -1,4 +1,4 @@
-# SpeedLimit
+# speed-breaker
 
 Limits how much internet bandwidth a phone and its individual apps can use, and blocks apps from the
 internet. All traffic is processed on the phone. There is no VPN server, account, analytics or
@@ -20,10 +20,10 @@ Signed with a free Apple account, the iPhone app opens but can't limit or block 
 
 1. Open [Releases](../../releases) on the phone and download the `.apk`.
 2. Allow your browser to install apps when Android asks.
-3. Open SpeedLimit, turn on **Limiter** and accept Android's VPN request.
+3. Open speed-breaker, turn on **Limiter** and accept Android's VPN request.
 
 To get normal internet back, turn **Limiter** off, press **Stop** in the notification, use the quick
-settings tile, or disconnect SpeedLimit in Android's VPN settings.
+settings tile, or disconnect speed-breaker in Android's VPN settings.
 
 ## What the Android app does
 
@@ -36,13 +36,13 @@ settings tile, or disconnect SpeedLimit in Android's VPN settings.
 
 ## Install on iPhone
 
-Download `SpeedLimit-ios-unsigned.ipa` from [Releases](../../releases) and install it with a
+Download `speed-breaker-ios-unsigned.ipa` from [Releases](../../releases) and install it with a
 sideloading tool. Read [the install notes](ios/ios-install-notes.md) first, because the Apple account
 that signs it decides what the app can do.
 
 ## Good to know on Android
 
-- Only one VPN can run at a time, so SpeedLimit can't run beside another VPN app.
+- Only one VPN can run at a time, so speed-breaker can't run beside another VPN app.
 - Devices connected to the phone's hotspot aren't limited.
 - Traffic to devices in your home isn't limited or blocked unless you turn on **Include local
   network**.
