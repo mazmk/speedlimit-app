@@ -84,9 +84,15 @@ final class TunnelInterface {
         let thread = Thread { [descriptor] in
             var buffer = [UInt8](repeating: 0, count: 65536)
             while true {
-                let count = read(descriptor, &buffer, buffer.count)
-                guard count > Self.prefix else { return }
-                handler([Data(buffer[Self.prefix..<count])])
+                // Like iOS, hand over everything that is waiting, not one packet at a time.
+                var packets: [Data] = []
+                var waiting = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+                repeat {
+                    let count = read(descriptor, &buffer, buffer.count)
+                    guard count > Self.prefix else { return }
+                    packets.append(Data(buffer[Self.prefix..<count]))
+                } while packets.count < 64 && poll(&waiting, 1, 0) > 0
+                handler(packets)
             }
         }
         thread.start()

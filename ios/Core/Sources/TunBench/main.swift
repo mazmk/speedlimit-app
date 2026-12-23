@@ -154,6 +154,14 @@ changing.stop()
 
 let unlimited = measure([try Client(.download, host())])[0]
 print("      Unlimited TCP download: \(ByteFormat.speed(unlimited)), \(ByteFormat.speed(unlimited, unit: .bits))")
+let unlimitedUpload = try Client(.upload, host())
+unlimitedUpload.start()
+Thread.sleep(forTimeInterval: 1)
+let beforeUpload = servers.received
+Thread.sleep(forTimeInterval: 3)
+let uploadSpeed = Double(servers.received - beforeUpload) / 3
+unlimitedUpload.stop()
+print("      Unlimited TCP upload: \(ByteFormat.speed(uploadSpeed)), \(ByteFormat.speed(uploadSpeed, unit: .bits))")
 
 // Many short connections, to find leaks.
 Thread.sleep(forTimeInterval: 1)
