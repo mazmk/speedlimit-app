@@ -151,10 +151,33 @@ class LimiterDeviceTest {
         store.update { it.copy(globalDown = 128_000) }
         checkGlobalDownload("download, new limit", 128_000)
 
+        stopAndRecover()
+        val after = downloadSpeed(3)
+        assertTrue("normal speed is back: $after B/s", after > 3_000_000)
+    }
+
+    /**
+     * Stops the limiter and waits until another app gets data again. The tunnel is closed by the
+     * time the service says OFF, but Android removes its routes on its own time. Each attempt is a
+     * new connection, because one that is opened too early can stay on the old route.
+     */
+    private fun stopAndRecover() {
         SpeedLimitVpnService.stop(context)
         waitFor(Status.OFF)
-        Thread.sleep(1000)
-        assertTrue("normal speed is back", downloadSpeed(3) > 3_000_000)
+        val stopped = SystemClock.elapsedRealtime()
+        var waited: Long
+        do {
+            waited = SystemClock.elapsedRealtime() - stopped
+            assertTrue("no internet $waited ms after stopping", waited < RECOVERY_MILLIS)
+        } while (downloadSpeed(1) == 0L)
+        Log.i(TAG, "internet is back: connection opened $waited ms after stopping")
+    }
+
+    @Test
+    fun stoppingGivesTheInternetBackEveryTime() = repeat(5) {
+        start(Config(globalDown = 128_000, includeLocalNetwork = true))
+        assertTrue(downloadSpeed(1) > 0)
+        stopAndRecover()
     }
 
     @Test
@@ -200,6 +223,7 @@ class LimiterDeviceTest {
         const val TAG = "SpeedLimitTest"
         const val SHELL = "com.android.shell"
         const val SHELL_UID = 2000
+        const val RECOVERY_MILLIS = 10_000L
         const val RESOLVED = "PING one.one.one.one ("
     }
 }

@@ -42,4 +42,9 @@ sleep 2
 adb exec-out screencap -p >"$out/screen-apps.png" || true
 
 # "am instrument" exits with 0 even when tests fail.
-grep -q '^OK (' "$out/result.txt"
+if ! grep -q '^OK (' "$out/result.txt"; then
+  echo "What Android and SpeedLimit logged about the network:"
+  grep -E ' (SpeedLimit[A-Za-z]*|Vpn|VpnService|ConnectivityService|netd|Netd|AndroidRuntime) *:' \
+    "$out/logcat.txt" | tail -n 300 || true
+  exit 1
+fi
