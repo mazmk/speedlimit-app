@@ -162,6 +162,7 @@ final class TCPFlow: Flow {
             connection.finishSending()
             finishIfDone()
         }
+        if sl_conn_pending(conn) == 0 { diagStarved += 1 } // DIAG
         return Transfer(bytes: bytes, hasMore: !waitsForWrite && sl_conn_pending(conn) > 0)
     }
 

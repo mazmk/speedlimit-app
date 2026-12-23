@@ -78,6 +78,22 @@ func measure(_ clients: [Client]) -> [Double] {
 }
 
 // MARK: Global limits
+for limit in [64_000, 512_000, 5_000_000] { // DIAG
+    configure { $0.uploadLimit = limit }
+    let client = try Client(.upload, host())
+    client.start(); Thread.sleep(forTimeInterval: 1.5)
+    Diag.dump()
+    var gaps: [Int] = [], last = servers.received, lastTime = MonotonicClock.now
+    let before = last, start = lastTime
+    while MonotonicClock.now < start + 4_000_000_000 {
+        usleep(1000)
+        let r = servers.received
+        if r != last { let t = MonotonicClock.now; let g = Int((t - lastTime) / 1_000_000); if g >= 15 { gaps.append(g) }; last = r; lastTime = t }
+    }
+    print("DIAG limit \(limit) got \(Double(last - before) / 4) gaps>=15ms: \(gaps.count) sum \(gaps.reduce(0, +)) largest \(gaps.sorted().suffix(8))")
+    Diag.dump()
+    client.stop()
+}
 
 for limit in [64_000, 512_000, 5_000_000] {
     configure { $0.downloadLimit = limit }

@@ -246,7 +246,10 @@ public final class Engine {
             waiting.append(flow)
         }
         let timeout = delay == .max ? -1 : Int32(min((delay + 999_999) / 1_000_000, 60_000))
-        guard poll(&polled, nfds_t(polled.count), timeout) > 0 else { return true }
+        let t0 = MonotonicClock.now // DIAG
+        let got = poll(&polled, nfds_t(polled.count), timeout)
+        if timeout >= 0 { let el = Int((MonotonicClock.now - t0) / 1_000_000); if got == 0 { Diag.n += 1; let late = el - Int(timeout); Diag.sum += late; Diag.worst = max(Diag.worst, late); if late > 10 { Diag.over10 += 1 }; if late > 40 { Diag.over40 += 1 } } }
+        guard got > 0 else { return true }
 
         if polled[0].revents != 0 {
             var drain = [UInt8](repeating: 0, count: 256)
@@ -502,3 +505,9 @@ private extension TCPFlow {
         Unmanaged<TCPFlow>.fromOpaque(context!).takeUnretainedValue()
     }
 }
+
+public enum Diag { // DIAG
+    public static var n = 0, sum = 0, worst = 0, over10 = 0, over40 = 0
+    public static func dump() { print("DIAG timeouts \(n) mean late \(n == 0 ? 0 : Double(sum) / Double(n)) ms worst \(worst) >10:\(over10) >40:\(over40) lost \(Limiter.diagLost) starved \(diagStarved)"); n = 0; sum = 0; worst = 0; over10 = 0; over40 = 0; Limiter.diagLost = 0; diagStarved = 0 }
+}
+public var diagStarved = 0

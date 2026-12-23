@@ -48,7 +48,10 @@ struct TokenBucket {
 
     private mutating func refill(now: UInt64) {
         guard now > updated else { return }
+        diagLost += max(0, tokens + Double(now - updated) / 1e9 * rate - burst) // DIAG
         tokens = min(burst, tokens + Double(now - updated) / 1e9 * rate)
         updated = now
     }
 }
+
+public var diagLost = 0.0 // DIAG
