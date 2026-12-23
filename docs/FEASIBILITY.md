@@ -2,6 +2,8 @@
 
 Research date: 23 December 2026. Covers Phase 1 of the project brief.
 
+**Scope: personal use.** The app is built and installed from the developer's own Mac onto their own phones. It won't be published on the App Store or Google Play, so store rules don't limit the design. The brief's bans on private APIs, root and jailbreaking still apply, and nothing below breaks them.
+
 Each claim is marked by how it is known:
 
 - **[Documented]**: stated by Apple, Google or platform source code. Links are in [Sources](#sources).
@@ -12,29 +14,30 @@ Nothing here has been run on a phone yet.
 
 ## 1. Conclusions
 
-1. **Android can deliver the whole product.** Global limits, per-app limits, per-app blocking and live per-app speeds all work on ordinary phones, without root, through a local `VpnService`. Similar apps are live on Google Play.
-2. **iOS can technically deliver global limits and global monitoring, but with real platform risk.** Apple's developer support says it does not support this design. Apps that do it are nevertheless on the App Store today.
-3. **iOS cannot deliver per-app limits, per-app blocking or per-app monitoring to ordinary users.** iOS only tells a packet tunnel which app sent the traffic on managed (MDM) devices. This is a platform limit, not an engineering problem.
-4. **The iOS app should be submitted from an organization developer account.** App Store guideline 5.4 only lets organizations offer VPN apps.
-5. **Neither platform can control hotspot clients, and neither can run beside another VPN app.**
+1. **Android can deliver every feature** with no root and no special setup.
+2. **iOS looks able to deliver every core feature on the owner's own iPhone.** Apple lifts key restrictions for development-signed builds, which is how a personal app is installed anyway.
+3. **On iOS, global limits and app blocking rest on documented behaviour. Per-app speed limits don't yet.** Each step they need is documented separately, but no source shows them working together. A prototype must settle this first.
+4. **iOS needs a paid Apple Developer Program membership.** An individual membership is enough. A free account can't use Network Extensions on iOS.
+5. **The iPhone doesn't need to be erased, supervised or managed** for the recommended design.
+6. **Neither platform can limit hotspot clients or run beside another VPN app.**
 
 ## 2. Capability matrix
 
-| Feature | Android (10 and later) | iOS, ordinary iPhone |
-|---|---|---|
-| Global download limit | **Supported** | **Possible, at risk** (see 4.2) |
-| Global upload limit | **Supported** | **Possible, at risk** |
-| Per-app download limit | **Supported** | **Not possible** without MDM |
-| Per-app upload limit | **Supported** | **Not possible** without MDM |
-| Block individual apps | **Supported** | **Not possible** without MDM. Alternative in 4.4 |
-| Live global speed monitoring | **Supported** | **Possible, at risk**. Covers tunnel traffic only |
-| Live per-app monitoring | **Supported**, with an "unidentified" group | **Not possible** without MDM |
-| List installed apps | **Supported** for apps with a launcher icon | **Not possible** |
-| Restart after reboot | **Supported** through Always-on VPN | **Possible** through VPN On Demand **[To verify]** |
-| Run alongside another VPN app | **Not possible** | **Not possible** |
-| Limit hotspot clients | **Not possible** **[To verify per device]** | **Not possible** |
+For the owner's own devices, using a development-signed build on iOS.
 
-"Possible, at risk" means the public API can do it and shipping apps do it, but Apple does not support that use and could reject it or break it.
+| Feature | Android 10 and later | iOS 17 and later | iOS evidence |
+|---|---|---|---|
+| Global download limit | **Yes** | **Yes** | Public API, and shipping apps do it |
+| Global upload limit | **Yes** | **Yes** | Same |
+| Block individual apps | **Yes** | **Yes** | Apple confirms filters run unrestricted in development builds |
+| Per-app download limit | **Yes** | **Likely, unproven** | Documented parts, untested together (4.4) |
+| Per-app upload limit | **Yes** | **Likely, unproven** | Same |
+| Live global speed | **Yes** | **Yes** | Engine counters |
+| Live per-app speed | **Yes** | **Likely, unproven** | Depends on the same mechanism as per-app limits |
+| Full list of installed apps | **Yes** | **No** | No public API. Alternative in 4.6 |
+| Start after reboot | **Yes**, with Always-on VPN | **Yes**, with VPN On Demand **[To verify]** | |
+| Limit hotspot clients | **No** **[To verify per device]** | **No** | Apple: Personal Hotspot has no API |
+| Run beside another VPN app | **No** | **No** | |
 
 ## 3. Android
 
@@ -108,19 +111,15 @@ All rows work on ordinary consumer devices with no MDM, and need only the user's
 | Local network, Android 17 | Apps **targeting** API 37 need `ACCESS_LOCAL_NETWORK` to reach LAN addresses. Our engine opens sockets for other apps, so without it their LAN traffic would fail **[Inferred]**. Targeting API 36 avoids this for now |
 | VPN exclusions, Android 17 | A new system screen lets users exclude apps from a VPN. It appears only if our app opens it. We should not, because it would let restrictions be bypassed |
 
-### 3.6 Google Play
+### 3.6 Installing without Google Play
 
-| Requirement | Effect on us |
+| Topic | Effect |
 |---|---|
-| `VpnService` declaration | Form in Play Console with a demo video of up to 90 seconds, plus a mention in the store listing |
-| Permitted categories | VPN apps, plus exceptions that include app usage tracking, device security such as firewalls, and network tools |
-| Prominent disclosure | In-app and requiring an affirmative action, before collecting personal or sensitive data. We should show it regardless |
-| Encryption to the tunnel endpoint | The policy assumes a remote endpoint and doesn't address purely local tunnels. The declaration should say plainly that there isn't one |
-| No manipulating other apps' traffic for monetization | Compatible with a product that has no ads |
-| `QUERY_ALL_PACKAGES` | Restricted, and refused when narrower visibility will do. We use a `<queries>` launcher-intent declaration instead |
-| Target API | API 36 since 31 August 2026 |
-
-**Risk: low to medium.** Data Stretch (per-app bandwidth limits) and Net Data Blocker (per-app blocking) are on Google Play and describe local `VpnService` use. Data Stretch says it does **not** limit uploads, hotspot clients or work-profile apps, so upload limits would set SpeedLimit apart.
+| Installation | Build a signed APK and install it with ADB or by opening the file. Keep the signing key, because updates must use the same one |
+| Google Play policy | Doesn't apply. No declaration form, video or target API deadline |
+| Listing apps | `QUERY_ALL_PACKAGES` can be used, so every app can be listed, including those without a launcher icon |
+| Battery | The app can ask the user directly for a battery optimization exemption |
+| Developer verification | Google began requiring verified developers for app installs in some countries in September 2026, and plans to expand globally in 2027. Google says unregistered apps can still be installed with ADB or its "advanced flow" |
 
 ### 3.7 Battery and performance
 
@@ -135,124 +134,128 @@ Android 13 and later have a "network download rate limit" in developer options. 
 
 ## 4. iOS
 
-### 4.1 Which extension types an ordinary iPhone allows
+### 4.1 Why personal use changes the answer
 
-From Apple's TN3134:
+The App Store version of this app could only have offered global limits. Two Apple rules relax for builds signed with a **development** profile:
 
-| Provider | Minimum iOS | Ordinary iPhone? |
+| Mechanism | App Store build | Development build |
 |---|---|---|
-| Packet tunnel, whole device | 9 | **Yes** |
-| Packet tunnel, per-app mode | 9 | No, managed devices only, and target apps must be installed by MDM |
-| App proxy | 9 | No, managed devices only |
-| Content filter | 9 | No, supervised only. From iOS 16, also per-app on managed devices |
-| Content filter with Screen Time | 15 | Only a child's device in a Family Sharing group |
-| DNS proxy | 11 | No, supervised only. From iOS 16, also per-app on managed devices |
-| URL filter | 26 | Yes, but it filters URLs. It can't limit speed or select apps |
+| **Content filter**, which sees each connection and the app behind it | Supervised devices, child accounts or MDM only | "These deployment restrictions are disabled for development-signed builds" (Apple) |
+| **Per-app VPN**, which routes chosen apps to our extension | MDM only | Can be mapped with the `NETestAppMapping` key, plus a configuration profile installed by hand |
 
-The whole-device packet tunnel is the only candidate.
+Developers report the same for filters: configuration works from Xcode and fails with "only allowed through profile in production version" in distributed builds.
 
-### 4.2 Global limits: possible, but Apple won't support it
+**The app must be installed from Xcode with development signing.** TestFlight and other distribution builds lose these abilities.
 
-A developer asked Apple this exact question in September 2026: local, device-wide bandwidth pacing with no remote server. Apple's Developer Technical Support answered:
+### 4.2 What each mechanism can do
 
-> "No. Packet tunnel providers are intended to be used for VPN and, by definition, that involves a VPN server. While it may be possible to do what you're trying to do, DTS doesn't support that."
-
-The same reply notes that running a TCP/IP stack in the provider and proxying the flows with standard APIs is an approach developers use. That is the same design as Android. In another thread, Apple calls off-label packet tunnels "brittle", and says App Review has the final say on what ships.
-
-**Evidence in favour.** Two apps on the App Store do this:
-
-| App | First release | Seller | Claims |
+| | Packet tunnel, whole device | Content filter | Per-app proxy |
 |---|---|---|---|
-| Internet Speed Limiter, $19.99 | March 2026 | Neuralquark Computing LLP | Local VPN limiting download and upload, on-device only |
-| Curb: Internet Speed Limiter, free | June 2026 | Zippy IT Solutions Ltd. | Local packet tunnel, no server |
+| Slow traffic down | **Yes** | **No.** Pausing a flow is macOS-only | **Yes** |
+| Block traffic | Only for the whole device | **Yes, per app** | Yes, for mapped apps |
+| Know the source app | **No** | **Yes** (`sourceAppIdentifier`) | **Yes** (flow metadata) |
+| Covers Apple's own apps | Yes | Generally yes. Apple expects some exceptions | No, except Safari for listed domains |
+| Covers App Store apps | Yes | Yes | **Unconfirmed** with `NETestAppMapping` |
+| Run at the same time | With the filter **[To verify]** | With the tunnel **[To verify]** | **Not with the whole-device tunnel** |
 
-**Evidence against:**
+No single mechanism does everything. The tunnel can slow traffic but can't name the app. The filter can name the app but can't slow it.
 
-- Guideline 2.5.1 says APIs must be used "for their intended purposes". Apple has rejected an app under it for "using NEVPNManager APIs without using VPN APIs".
-- TN3120 lists filtering, proxying traffic elsewhere and intercepting all DNS as unsupported packet tunnel uses.
-- Recent iOS 27 forum reports describe traffic bypassing a tunnel (Connectivity Assist over cellular, and Wi-Fi Calling). Apple had not confirmed or explained them in what we read.
+### 4.3 Global limits and blocking
 
-**Decision:** feasible enough to prototype, not safe enough to promise. Get a minimal build through TestFlight and App Review before building the full iOS interface.
+**Global limits** use the whole-device packet tunnel. Apple's support team says it doesn't support this use, though its engineer describes the design as one developers use, and similar apps ship on the App Store. For personal use the remaining risk is that an iOS update breaks it and Apple won't help.
 
-### 4.3 Per-app control: not possible
+**App blocking** uses the content filter: when a blocked app opens a connection, the filter drops it. This works without the tunnel. The filter can also keep watching a rule-controlled app's connections, so a block can cut those already open **[To verify]**.
 
-Asked whether iOS can link a network flow to its app in a packet tunnel, Apple answered:
+### 4.4 Per-app speed limits: three routes
 
-> "Current: No. … Source app information is only available with per-app VPN."
+**Route A, recommended: tunnel plus filter.** The filter tells the tunnel which app owns each connection.
 
-Per-app VPN requires MDM. Asked separately about blocking selected apps in a consumer App Store app, Apple pointed only to URL filters and to Screen Time content filters, which are limited to child accounts.
+1. An app opens a connection. The filter sees it with the app's identifier.
+2. The filter's data extension can't share information, by Apple's design. It returns the "need rules" verdict, which passes the connection to the filter's **control** extension.
+3. The control extension writes the app identifier and the connection's addresses to storage shared with the tunnel.
+4. The tunnel matches that to the packets it sees and applies the app's limit.
 
-One competitor advertises "per-app" overrides on iOS. Given Apple's answer, it most likely matches known **server names or addresses** for popular services **[Inferred]**. That can't separate, say, Instagram's app from Instagram in Safari, and it misses shared hosting and encrypted server names. We shouldn't call that per-app control.
+Every step uses public iOS APIs. The unknowns are:
 
-### 4.4 Legitimate alternatives on iOS
-
-| Wanted | Closest honest alternative | Trade-off |
-|---|---|---|
-| Limit one app | Global limit, with presets and Shortcuts automation for when a chosen app opens | Slows everything, not one app. Automation **[To verify]** |
-| Block one app's internet | Screen Time shield (`FamilyControls` with individual authorization, `ManagedSettings`) | Blocks **opening** the app, not its network. Distribution needs Apple's approval |
-| Per-app usage | None | Point users to Settings > Cellular |
-| Limit a service | "Service rules" matched by server name, labelled as services | Approximate, and needs in-memory inspection of names. Not recommended for version 1 |
-
-**Recommendation:** iOS version 1 has global limits only. The Applications tab is replaced by a short explanation of why per-app control isn't available.
-
-### 4.5 iOS features in detail
-
-| Feature | APIs | Min. iOS | Reliability |
-|---|---|---|---|
-| Global download and upload limit | `NEPacketTunnelProvider`, `NEPacketTunnelFlow`, `NEPacketTunnelNetworkSettings`, `NETunnelProviderManager` | 9 technically, 17 for us | Medium |
-| Live global monitoring | Engine counters shared through an App Group or provider messages | Same | Medium. Tunnel traffic only |
-| Per-app limit, block or monitor | Per-app VPN and MDM | 9 | Not offered |
-
-- **Entitlement.** `packet-tunnel-provider` needs no special request. Any developer can enable it in Xcode, on both the app and the extension.
-- **Memory.** Apple measured a 50 MiB limit for packet tunnels on iOS 16 and says it appears unchanged on iOS 26. It isn't contractual and may be lower on older devices. Exceeding it kills the extension, so buffers must be strictly bounded.
-- **Coverage.** iOS always keeps some traffic outside the tunnel, including DHCP, captive portals, VoLTE and Apple Watch traffic. Apps that bind to a specific interface can also bypass default routing.
-- **`includeAllNetworks`.** Don't enable it. It drops traffic whenever the tunnel is reconnecting, which conflicts with failing safely.
-- **Background.** The system runs the extension independently of the app, so the app can be closed.
-- **Battery and performance.** Same double handling as Android. No reliable figures found **[To verify]**.
-
-### 4.6 App Store
-
-| Requirement | Effect on us |
+| Unknown | Why it matters |
 |---|---|
-| Guideline 5.4 | VPN apps "may only be offered by developers enrolled as an organization". Apple hasn't said whether a serverless tunnel counts. **Plan for an organization account** |
-| Data declaration | A screen before first use must state what data is collected and how it's used. The privacy policy must commit to no sale or disclosure |
-| VPN licences | Some territories require one. Availability there needs a legal check |
-| Family Controls | Distribution needs a separate approval, if we adopt Screen Time shields |
-| Toolchain | Xcode 26 SDK now, iOS 27 SDK from April 2027 (reported by the press from Apple's submission page) |
+| Is the local port available early enough? | It gives an exact match. Apple says the local address may be missing until data arrives. Without it, two apps using the same server at the same moment could be confused |
+| Is the app identifier right while a tunnel runs? | One developer reported the filter naming the tunnel's app instead of the real one (FB13764321, 2024). Apple found no reason for it and asked for a bug report |
+| Is the handover fast enough? | Early packets are unidentified until the match arrives |
 
-## 5. What ordinary consumer devices cannot do
+**Route B, fallback: per-app proxy.** iOS sends each mapped app's connections to our extension with the app's identity attached, so there's no guessing. The costs are:
+
+- It can't run with the whole-device tunnel. Apple says only one such VPN can run at a time. The global limit would then cover **only the mapped apps**.
+- The app list is fixed when the app is built, so adding an app means rebuilding from Xcode.
+- Apple's own apps aren't covered, apart from Safari for listed domains.
+- Apple's documentation doesn't say whether App Store apps can be mapped this way. Developers have tried it with Chrome and Firefox, but the thread doesn't report the outcome.
+
+**Route C, last resort: manage the iPhone with MDM.** Per-app VPN is officially supported for managed apps, including App Store apps installed or managed by MDM. It needs our own MDM server and an Apple push certificate, whose signing certificate must be requested from Apple. It also has Route B's limits on the global tunnel and Apple's apps. Supervision isn't required for per-app VPN.
+
+### 4.5 If all three routes fail
+
+Per-app **speed limits** on iOS would then not be possible within the brief's rules. Global limits and per-app blocking would remain. Going further would need a jailbreak, which the brief forbids and we don't recommend. That choice would go back to the owner.
+
+### 4.6 Choosing apps on iOS
+
+iOS has no public API to list installed apps. Instead:
+
+- The filter reports identifiers of apps as they use the network, so the list fills itself in during normal use.
+- The app ships with names for common apps. Others show their identifier until the user names them.
+- App icons aren't available. We use neutral placeholders, since fetching icons would break the no-network-requests rule.
+
+### 4.7 Setup on the iPhone
+
+| Item | Needed? |
+|---|---|
+| Mac with Xcode | **Yes** |
+| Apple Developer Program, individual | **Yes**, paid yearly |
+| Organization account or App Review | No |
+| Developer Mode on the phone | Yes |
+| VPN and content filter permission prompts | Yes, once each |
+| Configuration profile | Only for Route B |
+| Erasing or supervising the phone | **No** |
+| Reinstalling | At least **once a year**, when the development profile expires |
+
+### 4.8 Limits that remain
+
+- **Memory.** Tunnels have about 50 MiB, reported unchanged on iOS 26. Developer-posted figures for filter extensions are far smaller, at 6 MiB for data and 12 MiB for control on iOS 15. Neither is guaranteed.
+- **Coverage.** iOS always keeps some traffic outside the tunnel, including DHCP, captive portals, VoLTE and Apple Watch traffic. Recent iOS 27 reports describe Connectivity Assist and Wi-Fi Calling bypassing tunnels.
+- **Filter crashes.** On macOS, Apple says connections are dropped while a filter is unavailable, so a broken filter could cut internet. We must assume the same on iOS and test recovery.
+- **iCloud Private Relay** is replaced by the tunnel while it's active.
+- **`includeAllNetworks`** stays off, because it drops traffic whenever the tunnel reconnects.
+- **iOS updates** can break any of this without notice.
+
+## 5. What neither platform can do
 
 | Feature | Android | iOS |
 |---|---|---|
-| Per-app speed limits | Works | **No** |
-| Per-app internet blocking | Works | **No** |
-| Per-app traffic monitoring | Works | **No** |
-| Listing installed apps | Launcher apps only | **No** |
-| Separating apps that share a UID | **No** | Not applicable |
-| Per-app control of ping | **No** | **No** |
-| Limiting hotspot clients | **No** | **No** |
-| Working beside another VPN | **No** | **No** |
-| Preventing the user or system from stopping the VPN | **No** | **No** |
-| Exact limits on UDP downloads | **No**. Excess is dropped after it reaches the device | **No** |
+| Limit hotspot clients | No | No |
+| Work beside another VPN | No | No |
+| Separate apps that share an Android UID | No | Not applicable |
+| Limit or block ping per app | No | **[To verify]** |
+| Stop the user or system turning the VPN off | No | No |
+| Control work done by system services for an app, such as push messages | No | **[To verify]** |
+| Hold UDP downloads exactly at the limit | No. Excess is dropped after it reaches the phone | Same |
 
-The last row matters for data plans: bytes dropped on the device were already delivered over the network. Most UDP traffic is QUIC, which backs off when packets are dropped, so the average should still settle near the limit **[To verify]**.
+The last row matters for data plans: dropped bytes were already delivered over the network. Most UDP traffic is QUIC, which slows down when packets are dropped, so the average should still settle near the limit **[To verify]**.
 
-## 6. Blockers and risks
+## 6. Risks
 
 | # | Risk | Severity | Response |
 |---|---|---|---|
-| 1 | App Review rejects the iOS tunnel | High | Submit a minimal build before building the full interface |
-| 2 | An iOS update breaks serverless tunnels, with no Apple support | High | Keep the iOS scope small and test each beta |
-| 3 | No organization Apple Developer account | High for iOS | Decide early, since enrolment takes time. Android isn't affected |
-| 4 | iOS extension exceeds its memory limit | Medium | Hard caps on flows and buffers |
+| 1 | Route A can't identify apps reliably | High for iOS per-app limits | Test it first, then fall back to B or C |
+| 2 | An iOS update breaks the design, with no Apple support | Medium | Keep a working build, and test before updating iOS |
+| 3 | A filter fault cuts internet | Medium | Clear off switch, and instructions for removing the filter in Settings |
+| 4 | iOS extensions exceed memory limits | Medium | Hard caps on flows and buffers. Keep filter logic tiny |
 | 5 | Engine too slow on fast 5G or Wi-Fi | Medium | Native engine, benchmarked in Phase 4 |
-| 6 | Vendor Android builds kill the service | Medium | Recommend Always-on VPN and test on several brands |
-| 7 | Google Play questions a local-only tunnel | Low to medium | Clear declaration, disclosure and video |
+| 6 | Android vendor software kills the service | Medium | Always-on VPN and a battery exemption |
+| 7 | Yearly signing expiry stops the iOS app | Low | Show the expiry date in Settings and warn a month ahead |
 
 ## 7. Decision
 
-- **Android: go.** Build the full feature set, starting with the Phase 4 prototype.
-- **iOS: conditional go, global limits only.** Prototype, then test App Review early. Stop or change scope if it's rejected.
+- **Android: go**, with every feature.
+- **iOS: go**, with every core feature as the goal. Phase 6 starts with a small test of Route A on the real iPhone, before any interface work.
 
 ## Sources
 
@@ -260,19 +263,30 @@ Apple:
 [TN3120, expected packet tunnel uses](https://developer.apple.com/documentation/technotes/tn3120-expected-use-cases-for-network-extension-packet-tunnel-providers) ·
 [TN3134, provider deployment](https://developer.apple.com/documentation/technotes/tn3134-network-extension-provider-deployment) ·
 [Local bandwidth pacing question](https://developer.apple.com/forums/thread/844482) ·
-[Consumer per-app blocking question](https://developer.apple.com/forums/thread/852040) ·
+[Filter restrictions lifted in development builds](https://developer.apple.com/forums/thread/861200) ·
+[Same advice in a second thread](https://developer.apple.com/forums/thread/786122) ·
+[Filter works in development, fails in distribution](https://developer.apple.com/forums/thread/827228) ·
+[`NETestAppMapping`](https://developer.apple.com/documentation/networkextension/netunnelprovidermanager) ·
+[Testing app proxies without MDM](https://developer.apple.com/forums/thread/820572) ·
+[Mapping attempt with Chrome and Firefox](https://developer.apple.com/forums/thread/737805) ·
+[Only one enterprise VPN at a time](https://developer.apple.com/forums/thread/130626) ·
+[One tunnel can't mix modes](https://developer.apple.com/forums/thread/807168) ·
+[Wrong app identifier with a tunnel](https://developer.apple.com/forums/thread/750414) ·
+[Sharing state between extensions](https://developer.apple.com/forums/thread/729794) ·
+[Content filter providers](https://developer.apple.com/documentation/networkextension/content-filter-providers) ·
+[`needRules()`](https://developer.apple.com/documentation/networkextension/nefilterdataverdict/needrules()) ·
+[`pause()`, macOS only](https://developer.apple.com/documentation/networkextension/nefilterdataverdict/pause()) ·
+[Filter crash behaviour](https://developer.apple.com/forums/thread/850772) ·
+[Filter memory figures](https://developer.apple.com/forums/thread/763392) ·
+[No free-account route on iOS](https://developer.apple.com/forums/thread/825136) ·
+[Development build lifetime](https://developer.apple.com/forums/thread/92601) ·
+[MDM signing certificate](https://developer.apple.com/help/account/certificates/mdm-vendor-csr-signing-certificate) ·
 [Identifying the source app](https://developer.apple.com/forums/thread/794762) ·
-[Off-label tunnels are brittle](https://developer.apple.com/forums/thread/838967) ·
 [Extension memory limits](https://developer.apple.com/forums/thread/73148?page=2) ·
-[Entitlement availability](https://developer.apple.com/forums/thread/67613) ·
 [Hotspot limiting](https://developer.apple.com/forums/thread/852783) ·
-[2.5.1 rejection](https://developer.apple.com/forums/thread/757698) ·
 [Connectivity Assist report](https://developer.apple.com/forums/thread/860511) ·
 [Network Extension forum, incl. Wi-Fi Calling report](https://developer.apple.com/forums/tags/networkextension?sortBy=newest) ·
-[Routing VPN traffic](https://developer.apple.com/documentation/networkextension/routing-your-vpn-network-traffic) ·
-[App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) ·
-[Family Controls](https://developer.apple.com/documentation/familycontrols) ·
-[Upcoming requirements](https://developer.apple.com/support/upcoming-requirements/)
+[Routing VPN traffic](https://developer.apple.com/documentation/networkextension/routing-your-vpn-network-traffic)
 
 Google:
 [VPN guide](https://developer.android.com/develop/connectivity/vpn) ·
@@ -282,9 +296,7 @@ Google:
 [Foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types) ·
 [Android 15 boot restrictions](https://developer.android.com/about/versions/15/behavior-changes-15) ·
 [Local network permission](https://developer.android.com/privacy-and-security/local-network-permission) ·
-[Play `VpnService` policy](https://support.google.com/googleplay/android-developer/answer/12564964) ·
-[Play package visibility policy](https://support.google.com/googleplay/android-developer/answer/10158779) ·
-[Play target API](https://developer.android.com/google/play/requirements/target-sdk)
+[Developer verification](https://android-developers.googleblog.com/2026/03/android-developer-verification-rolling-out-to-all-developers.html)
 
 Platform source read through mirrors:
 [Connectivity module](https://github.com/LineageOS/android_packages_modules_Connectivity) ·
@@ -299,5 +311,4 @@ Other:
 [Net Data Blocker](https://play.google.com/store/apps/details?id=app.datablocker) ·
 [NetGuard FAQ](https://github.com/M66B/NetGuard/blob/master/FAQ.md) ·
 [Android 13 rate limit](https://www.esper.io/blog/android-13-network-throttling-setting) ·
-[Android 17 VPN exclusions](https://bayton.org/android/android-17-enterprise-features/) ·
-[April 2027 App Store requirements](https://www.macobserver.com/news/app-store-ios-13-minimum-target/)
+[Android 17 VPN exclusions](https://bayton.org/android/android-17-enterprise-features/)
