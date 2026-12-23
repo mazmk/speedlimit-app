@@ -3,8 +3,9 @@
 /// Spending may take the balance below zero, because a datagram can't be split. The debt is paid
 /// back before anything else moves, so the average still holds.
 struct TokenBucket {
-    /// Time worth of data that may be sent at once after a pause.
-    static let burstSeconds = 0.05
+    /// Time worth of data that may be sent at once after a pause. Systems sometimes hold a process up
+    /// for longer than 50 ms, and with less credit than that, the average falls below the limit.
+    static let burstSeconds = 0.2
     static let largestQuantum = 4096.0
     static let smallestQuantum = 1024.0
 
@@ -48,10 +49,7 @@ struct TokenBucket {
 
     private mutating func refill(now: UInt64) {
         guard now > updated else { return }
-        diagLost += max(0, tokens + Double(now - updated) / 1e9 * rate - burst) // DIAG
         tokens = min(burst, tokens + Double(now - updated) / 1e9 * rate)
         updated = now
     }
 }
-
-public var diagLost = 0.0 // DIAG

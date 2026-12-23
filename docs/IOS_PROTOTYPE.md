@@ -22,12 +22,14 @@ Linux, 6 seconds each, loopback server behind the tunnel. These say nothing abou
 
 | Scenario | Configured | Measured |
 |---|---|---|
-| TCP download | 64 / 512 / 5000 KB/s | within 0.1% |
-| TCP upload | 64 / 512 / 5000 KB/s | within 0.1% |
-| 8 downloads together | 1000 KB/s | within 0.1% |
-| UDP download, sender at 4800 KB/s | 1000 KB/s | within 0.1% |
-| Limited app beside a busy one, 1024 KB/s global | 256 and 768 KB/s | within 0.1% |
-| No limit | none | 56 MB/s |
+| TCP download | 64 / 512 / 5000 KB/s | within 0.5% |
+| TCP upload | 64 / 512 / 5000 KB/s | within 0.5% |
+| 8 downloads together | 1000 KB/s | within 0.5% |
+| UDP download, sender at 4800 KB/s | 1000 KB/s | within 0.5% |
+| Limited app beside a busy one, 1024 KB/s global | 256 and 768 KB/s | within 0.5% |
+| No limit | none | 27 to 56 MB/s between runs |
+
+GitHub's Mac runners repeat these measurements in every CI run, with a tolerance of 5%, or 10% for UDP. They showed that 50 ms of burst credit, the initial value in ARCHITECTURE.md, is too little: when the system paused the process, uploads came out up to 8% slow. The prototype uses 200 ms.
 
 Speeds count TCP and UDP contents, not packet headers. Header bytes add a few percent on the network.
 

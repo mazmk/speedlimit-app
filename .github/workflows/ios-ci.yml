@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Intel Macs wait in a separate queue, so these tests don't compete with the app for a machine.
+  # Intel Macs are used where possible, because GitHub often runs out of free Apple silicon ones.
   test:
     name: Engine tests
     runs-on: macos-26-intel
@@ -44,7 +44,7 @@ jobs:
 
   app:
     name: App and unsigned IPA
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -62,9 +62,16 @@ jobs:
           name: speedlimit-ios-ipa
           path: artifact/
           if-no-files-found: error
+
+  # The simulator is too slow on Intel. Releases skip this, because the pull request covers it.
+  launch:
+    name: Launch in the simulator
+    if: inputs.version == ''
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
       - name: Launch in the simulator and take a screenshot
-        if: inputs.version == '' # the pull request covers it for releases
-        timeout-minutes: 15
         working-directory: ios
         run: |
           device="$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
@@ -81,7 +88,7 @@ jobs:
           # Still running means it didn't crash.
           xcrun simctl spawn "$device" launchctl list | grep com.mazmk.speedlimit
       - uses: actions/upload-artifact@v7
-        if: inputs.version == ''
+        if: always()
         with:
           name: ios-screenshot
           path: ios/screenshot.png
