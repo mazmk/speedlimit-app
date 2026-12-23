@@ -104,13 +104,15 @@ fun MainScreen(
             }
             item {
                 SpeedCard(
-                    stringResource(R.string.download), state.total.downSpeed, state.total.downTotal,
+                    stringResource(R.string.download), state.isRunning,
+                    state.total.downSpeed, state.total.downTotal,
                     config.globalDown, config.unit,
                 ) { limit -> store.update { it.copy(globalDown = limit) } }
             }
             item {
                 SpeedCard(
-                    stringResource(R.string.upload), state.total.upSpeed, state.total.upTotal,
+                    stringResource(R.string.upload), state.isRunning,
+                    state.total.upSpeed, state.total.upTotal,
                     config.globalUp, config.unit,
                 ) { limit -> store.update { it.copy(globalUp = limit) } }
             }
@@ -236,6 +238,7 @@ private fun statusText(state: EngineState): Int = when (state.status) {
 @Composable
 private fun SpeedCard(
     title: String,
+    measuring: Boolean,
     speed: Long,
     total: Long,
     limit: Long?,
@@ -245,11 +248,15 @@ private fun SpeedCard(
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(Speed.format(speed, unit), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                stringResource(R.string.session_total, Speed.formatBytes(total)),
-                style = MaterialTheme.typography.bodySmall,
-            )
+            if (measuring) {
+                Text(Speed.format(speed, unit), style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    stringResource(R.string.session_total, Speed.formatBytes(total)),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else {
+                Text(stringResource(R.string.not_measuring))
+            }
             LimitPicker(limit, unit, onLimit)
         }
     }

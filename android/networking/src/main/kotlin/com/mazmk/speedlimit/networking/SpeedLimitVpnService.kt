@@ -170,21 +170,13 @@ class SpeedLimitVpnService : VpnService() {
             localPort: Int,
             remote: ByteArray,
             remotePort: Int,
-        ): Int {
-            val t = SystemClock.elapsedRealtime()
-            val r = runCatching { connectivity.getConnectionOwnerUid(
+        ): Int = connectivity.getConnectionOwnerUid(
             protocol,
             InetSocketAddress(InetAddress.getByAddress(local), localPort),
             InetSocketAddress(InetAddress.getByAddress(remote), remotePort),
-            ) }
-            Log.i(TAG, "TMP lookup $protocol $localPort ${InetAddress.getByAddress(remote).hostAddress}:$remotePort -> $r in ${SystemClock.elapsedRealtime() - t}")
-            return r.getOrThrow()
-        }
+        )
 
-        override fun protect(fd: Int): Boolean {
-            val t = SystemClock.elapsedRealtime()
-            return this@SpeedLimitVpnService.protect(fd).also { Log.i(TAG, "TMP protect $it in ${SystemClock.elapsedRealtime() - t}") }
-        }
+        override fun protect(fd: Int): Boolean = this@SpeedLimitVpnService.protect(fd)
 
         override fun onFatal(reason: String) {
             Log.e(TAG, "engine failed: $reason")
@@ -270,7 +262,6 @@ class SpeedLimitVpnService : VpnService() {
                 if (network == changed && servers == dnsServers) return@launch
                 network = changed
                 dnsServers = servers
-                Log.i(TAG, "TMP network $changed moved=$moved $servers $reported")
                 engine?.onNetworkChanged(servers, moved)
                 publishStatus()
             }

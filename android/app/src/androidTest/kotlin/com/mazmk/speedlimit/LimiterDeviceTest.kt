@@ -3,6 +3,7 @@ package com.mazmk.speedlimit
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,8 +15,14 @@ import com.mazmk.speedlimit.networking.EngineState
 import com.mazmk.speedlimit.networking.SpeedLimitVpnService
 import com.mazmk.speedlimit.networking.Status
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -97,18 +104,52 @@ class LimiterDeviceTest {
         assertTrue("$label: $actual B/s, expected $expected B/s", error in -tolerance..tolerance)
     }
 
+    /**
+     * Checks a download limit for all apps together. The system's own apps are online too and get
+     * their share, so the shell may see less than the limit. The sum comes from the engine, whose
+     * count for the shell must agree with what the shell received.
+     */
+    private fun checkGlobalDownload(label: String, limit: Long) = runBlocking {
+        val samples = CopyOnWriteArrayList<Triple<Long, Long, Long>>() // time, all apps, shell
+        val collector = launch(Dispatchers.Default) {
+            EngineState.current.collect {
+                val shell = it.apps[SHELL_UID]?.downTotal ?: 0
+                samples += Triple(SystemClock.elapsedRealtime(), it.total.downTotal, shell)
+            }
+        }
+        delay(2500) // the engine publishes once a second while someone is watching
+        val before = samples.last().third
+        val received = withContext(Dispatchers.IO) { probe("down", 10).toLong() }
+        val duringProbe = samples.filter { it.third > before }
+        delay(1500)
+        collector.cancelAndJoin()
+
+        val first = duringProbe.first()
+        val last = duringProbe.last()
+        val total = (last.second - first.second) * 1000 / (last.first - first.first)
+        assertNear("$label, all apps", limit, total, 0.08)
+        assertTrue("$label: shell got $received B in 10 s", received <= limit * 10 * 1.08)
+        // Up to one 64 KB window can still be on its way when the probe is cut off.
+        val counted = samples.last().third - before
+        assertTrue("shell received $received B, engine counted $counted B",
+            counted - received in -2_000..(65_536 * 2 + received / 50))
+    }
+
     @Test
     fun globalLimitsHoldAndCanChange() {
         val free = downloadSpeed(3)
         assertTrue("needs a faster connection to the server: $free B/s", free > 3_000_000)
 
         start(Config(globalDown = 512_000, globalUp = 256_000, includeLocalNetwork = true))
-        assertNear("download", 512_000, downloadSpeed(10), 0.08)
+        checkGlobalDownload("download", 512_000)
         val upload = probe("up", 10) // answered by the server after 6 s: [speed, total]
-        assertNear("upload", 256_000, upload.trim('[').substringBefore('.').toLong(), 0.08)
+        // Other apps hardly send anything, but allow for them.
+        val uploadSpeed = upload.trim('[').substringBefore('.').toLong()
+        Log.i(TAG, "upload: configured 256000 B/s, observed $uploadSpeed B/s")
+        assertTrue("upload: $uploadSpeed B/s", uploadSpeed in 180_000..277_000)
 
         store.update { it.copy(globalDown = 128_000) }
-        assertNear("download, new limit", 128_000, downloadSpeed(10), 0.12)
+        checkGlobalDownload("download, new limit", 128_000)
 
         SpeedLimitVpnService.stop(context)
         waitFor(Status.OFF)

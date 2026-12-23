@@ -23,6 +23,7 @@
 
     <string name="download">Download</string>
     <string name="upload">Upload</string>
+    <string name="not_measuring">Measured while the limiter is on.</string>
     <string name="session_total">%1$s this session</string>
     <string name="current_limit">Limit: %1$s</string>
     <string name="unlimited">Unlimited</string>
