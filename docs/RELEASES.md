@@ -13,6 +13,10 @@ Pushes that leave `VERSION` alone publish nothing.
 - **Version:** semantic versioning, shared by Android and iOS. 0.x versions are marked as pre-releases.
 - **Build number:** the number of commits on `main`. Android uses it as the version code.
 
+Each release has `SpeedLimit-android-<version>.apk`, `SpeedLimit-ios-unsigned.ipa` and
+`SHA256SUMS.txt`. If either app fails to build, nothing is published. The IPA is built by
+`ios-ci.yml` and isn't signed, see [the iPhone install notes](../ios/ios-install-notes.md).
+
 ## Android signing
 
 Android installs only signed apps, and installs an update only if it has **the same key** as the

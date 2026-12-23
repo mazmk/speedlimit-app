@@ -4,15 +4,17 @@ Limits how much internet bandwidth a phone and its individual apps can use, and 
 internet. All traffic is processed on the phone. There is no VPN server, account, analytics or
 backend.
 
-**Status: Android prototype.** It is tested on Linux and on Android emulators, and **not yet on a
-real phone**. See [the test report](docs/TESTING.md).
+**Status: prototypes for Android and iPhone. Neither has run on a real phone yet.** The Android app
+is tested on Linux and on Android emulators, see [the test report](docs/TESTING.md). For the iPhone
+app, see [its own page](docs/IOS_PROTOTYPE.md).
 
-| | Android 10 and later | iOS |
+| | Android 10 and later | iOS 17 and later, signed with a paid Apple Developer account |
 |---|---|---|
-| Limits for the whole device | Yes | Separate work in progress |
-| Limits per app | Yes | Not possible on an ordinary iPhone |
-| Block single apps | Yes | Not possible on an ordinary iPhone |
-| Live speeds | Whole device and per app | Separate work in progress |
+| Limits for the whole device | Yes | Expected, untested |
+| Limits per app | Yes | Unproven |
+| Block single apps | Yes | Expected with a development certificate, untested |
+
+Signed with a free Apple account, the iPhone app opens but can't limit or block anything.
 
 ## Install on Android
 
@@ -23,7 +25,13 @@ real phone**. See [the test report](docs/TESTING.md).
 To get normal internet back, turn **Limiter** off, press **Stop** in the notification, or disconnect
 SpeedLimit in Android's VPN settings.
 
-## Good to know
+## Install on iPhone
+
+Download `SpeedLimit-ios-unsigned.ipa` from [Releases](../../releases) and install it with a
+sideloading tool. Read [the install notes](ios/ios-install-notes.md) first, because the Apple account
+that signs it decides what the app can do.
+
+## Good to know on Android
 
 - Only one VPN can run at a time, so SpeedLimit can't run beside another VPN app.
 - Devices connected to the phone's hotspot aren't limited.
@@ -39,9 +47,10 @@ SpeedLimit in Android's VPN settings.
 | `android/core` | Units, configuration and rules (plain Kotlin) |
 | `android/data` | Saved settings |
 | `android/networking` | VPN service and the C++ packet engine |
+| `ios` | iPhone app and its extensions, see [its README](ios/README.md) |
 | `docs` | [Feasibility](docs/FEASIBILITY.md), [architecture](docs/ARCHITECTURE.md), [compatibility](docs/COMPATIBILITY.md), [networking](docs/NETWORKING.md), [testing](docs/TESTING.md), [releases](docs/RELEASES.md) |
 
-Build with JDK 21, the Android SDK, NDK 28.2 and CMake 3.31:
+Build the Android app with JDK 21, the Android SDK, NDK 28.2 and CMake 3.31:
 
 ```sh
 cd android

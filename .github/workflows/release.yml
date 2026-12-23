@@ -95,11 +95,16 @@ jobs:
           name: speedlimit-android-apk
           path: out/*
 
-  # The iOS job goes here. It uploads an .ipa and optionally *-install-notes.md as an artifact, and
-  # is added to the "needs" of the publish job.
+  ios:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    uses: ./.github/workflows/ios-ci.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      build_number: ${{ needs.version.outputs.build_number }}
 
   publish:
-    needs: [version, android]
+    needs: [version, android, ios]
     if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -116,11 +121,12 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
           BUILD: ${{ needs.version.outputs.build_number }}
         run: |
-          shopt -s nullglob
+          shopt -s failglob  # a missing file stops the release
           apps=(files/*.apk files/*.ipa)
-          (cd files && sha256sum ./*.apk $(ls ./*.ipa 2>/dev/null || true)) > SHA256SUMS.txt
+          (cd files && sha256sum -- *.apk *.ipa) > SHA256SUMS.txt
           {
-            for notes in files/*-install-notes.md; do cat "$notes"; echo; done
+            [[ ! -f files/android-install-notes.md ]] || { cat files/android-install-notes.md; echo; }
+            cat files/ios-install-notes.md; echo
             echo "Version $VERSION, build $BUILD, from commit $GITHUB_SHA."
           } > notes.md
           prerelease=()
