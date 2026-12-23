@@ -24,10 +24,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # One job for all tests, because free Mac runners are scarce.
+  # One job for all tests, because free Mac runners are scarce. Intel ones wait in a separate queue,
+  # so the tests don't compete with the IPA.
   test:
     name: Tests and launch
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
