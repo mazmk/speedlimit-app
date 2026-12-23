@@ -39,15 +39,23 @@ jobs:
         run: ctest --test-dir build/sanitized --output-on-failure
       - name: Real traffic, ideal network
         run: sudo python3 $CPP/host/e2e_test.py build/host --report build/ideal.md
+      - name: Real traffic, 40 ms round trip
+        if: ${{ !cancelled() }}
+        run: sudo python3 $CPP/host/e2e_test.py build/host --delay 40 --report build/delay.md
       - name: Real traffic, 40 ms round trip and 0.5% loss
         if: ${{ !cancelled() }}
-        run: sudo python3 $CPP/host/e2e_test.py build/host --delay 40 --loss 0.5 --report build/lossy.md
+        # The scenarios with faster limits need more than one TCP connection can reach here.
+        run: >
+          sudo python3 $CPP/host/e2e_test.py build/host --delay 40 --loss 0.5 --report build/lossy.md
+          tcp_64 tcp_128 per_app_limits app_limit_without_global app_limit_above_global udp_limits
+          blocking blocking_ends_open_connections dns latency_of_other_apps integrity
+          many_connections failures_are_truthful network_change unlimited_throughput
       - name: Real traffic with memory checks
         if: ${{ !cancelled() }}
         run: sudo python3 $CPP/host/e2e_test.py build/sanitized --sanitized --seconds 4
       - name: Publish measurements
         if: ${{ !cancelled() }}
-        run: cat build/ideal.md build/lossy.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat build/ideal.md build/delay.md build/lossy.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

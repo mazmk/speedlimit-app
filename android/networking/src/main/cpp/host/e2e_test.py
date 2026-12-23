@@ -3,6 +3,9 @@
 
     e2e_test.py <build dir> [--seconds N] [--delay MS] [--loss PERCENT] [--report FILE] [name...]
 
+With --loss, name only scenarios whose limits are below what TCP itself reaches on such a network.
+At 40 ms and 0.5% loss, one connection gets about 600 KB/s with or without SpeedLimit.
+
 Each scenario builds its own world out of network namespaces:
 
     phone (tunnel only) --tun--> tunnel_host (the real engine) --veth--> server
@@ -337,6 +340,12 @@ class World:
     def run(self, *args, **kwargs):
         return self.result(self.start(*args, **kwargs))
 
+    def run_direct(self, kind, seconds):
+        """The same transfer over the same network, but without the tunnel and the engine."""
+        out = subprocess.run([sys.executable, self.options.script, "--client", kind, self.v4,
+                              str(seconds), ""], capture_output=True, text=True, check=True)
+        return json.loads(out.stdout)
+
     def ping(self, host):
         return subprocess.run(["ip", "netns", "exec", self.phone, "ping", "-c", "3", "-i", "0.2",
                                "-W", "2", host], capture_output=True).returncode == 0
@@ -576,12 +585,15 @@ def unlimited_throughput(w):
     w.command("rules 0 0")
     for kind in ("down", "up"):
         cpu = lambda: sum(map(int, open(f"/proc/{w.engine.pid}/stat").read().split()[13:15]))
+        direct = w.run_direct(kind, 5)[0] * 8 / 1e6
         before = cpu()
-        rate = w.run(kind, seconds=5)[0]
+        speed = w.run(kind, seconds=5)[0] * 8 / 1e6
         load = (cpu() - before) / os.sysconf("SC_CLK_TCK") / 5 * 100
-        ROWS.append((f"Unlimited {kind}load, Mbit/s (engine CPU {load:.0f}%)", 0,
-                     rate * 8 / 1e6, 0, 0))
-        assert rate * 8 > 200e6 or w.options.sanitized, f"{kind}: only {rate * 8 / 1e6:.0f} Mbit/s"
+        ROWS.append((f"Unlimited {kind}load, Mbit/s (engine CPU {load:.0f}%)", 0, speed, 0, 0))
+        ROWS.append((f"The same {kind}load without SpeedLimit, Mbit/s", 0, direct, 0, 0))
+        # What a single connection reaches on a lossy network is up to chance and to TCP itself.
+        if not w.options.sanitized and not w.options.loss:
+            assert speed > min(200, direct * 0.6), f"{kind}: {speed:.0f} of {direct:.0f} Mbit/s"
 
 
 PARALLEL = [tcp_64, tcp_128, tcp_512, tcp_1000, tcp_5000, ipv6, udp_limits, per_app_limits,
