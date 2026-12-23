@@ -88,7 +88,6 @@ jobs:
           sleep 30
           step taking a screenshot
           xcrun simctl io "$device" screenshot screenshot.png
-          sips -Z 900 -s format jpeg screenshot.png --out small.jpg >/dev/null && echo "IMG:$(base64 -i small.jpg | tr -d '\n')" # temporary
           # Still running means it didn't crash.
           xcrun simctl spawn "$device" launchctl list | grep com.mazmk.speedlimit
       - uses: actions/upload-artifact@v7
