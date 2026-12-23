@@ -5,4 +5,7 @@
     <string name="speedlimit_running">Your limits are active. Traffic is processed on this phone.</string>
     <string name="speedlimit_stopped">Limits and blocks are off. Tap for details.</string>
     <string name="speedlimit_stop">Stop</string>
+    <string name="speedlimit_tile_on">On</string>
+    <string name="speedlimit_tile_off">Off</string>
+    <string name="speedlimit_tile_stopped">Stopped</string>
 </resources>

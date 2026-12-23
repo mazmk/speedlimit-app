@@ -16,8 +16,11 @@ reboot, and the highest speed a phone reaches.
 | Level | Where | What it proves |
 |---|---|---|
 | Unit | `core`, `shaper_test`, `packet_test` | Units, rules, which apps enter the tunnel, routes, limiter maths, packet parsing |
+| Storage | `StoresTest`, on a computer with Robolectric | Settings and history survive a restart, and settings from 0.1 are taken over |
+| Interface | `AppTest`, on a computer with Robolectric | Every screen, with a stand-in for the engine's state. Pictures go to `android/app/build/screens` |
 | Engine | `e2e_test.py`, on Linux | The shipped engine with real traffic through a real tunnel |
-| Device | `LimiterDeviceTest` | Consent, service, tunnel, owner lookup, limits and blocking on Android |
+| Device | `LimiterDeviceTest` | Consent, service, tunnel, owner lookup, limits, blocking, history and the quick settings tile on Android |
+| Release build | `release_check.py` | The shrunk APK holds a limit when set through the interface, after an update and after a restart |
 | Phone | Manual, below | Everything that needs a real radio, battery and manufacturer software |
 
 In the engine tests, speeds are measured by the programs at each end and never by the engine. The
@@ -99,6 +102,18 @@ row counts only the test's own upload, and other apps may have used part of the 
 uses a virtual network, so this says nothing about Wi-Fi, mobile data, battery use or Samsung's
 background limits.
 
+The release APK was then used through its interface with a limit of 64000 B/s for all apps (commit
+d72b471):
+
+| Moment | Android 10 | Android 16 |
+|---|---|---|
+| After turning the limiter on, one app | 64260 | 61188 |
+| After installing an update | 64120 | 61188 |
+| After restarting the phone, all apps together | 63957 | 63660 |
+
+After the restart on Android 16, five apps of the system shared the limit with the test, which got 13300
+B/s. The restart was checked with the limiter's own count for that reason.
+
 **One unexplained failure.** In the a45afa0 run on Android 16, a download that started one second after
 stopping the limiter got no data for its three seconds. The test ended there, so it isn't known when
 the connection came back or why it failed. It didn't happen again in 80 further stops, 40 on each
@@ -109,7 +124,7 @@ five times in every run, and logs the connection's error and Android's routes if
 
 ```sh
 cd android
-./gradlew :core:test
+./gradlew :core:test testDebugUnitTest
 
 cd networking/src/main/cpp            # Linux only, needs root for the tunnel
 cmake -S . -B /tmp/host -G Ninja && ninja -C /tmp/host && ctest --test-dir /tmp/host

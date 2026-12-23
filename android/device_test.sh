@@ -33,13 +33,15 @@ adb shell am instrument -w -e server "$server" \
 adb logcat -d >"$out/logcat.txt" || true
 grep -E 'SpeedLimitTest' "$out/logcat.txt" || true
 
-# A look at the app itself, with the limiter off and an app list behind it.
+# A look at the app itself, with the limiter off.
 adb shell am start -W -n $app/com.mazmk.speedlimit.MainActivity >/dev/null || true
 sleep 3
 adb exec-out screencap -p >"$out/screen.png" || true
-adb shell input swipe 500 1800 500 400 300 || true
-sleep 2
-adb exec-out screencap -p >"$out/screen-apps.png" || true
+for tab in Apps Activity Settings; do
+  python3 release_check.py --tap "$tab" || true
+  sleep 2
+  adb exec-out screencap -p >"$out/screen-$tab.png" || true
+done
 
 # "am instrument" exits with 0 even when tests fail.
 if ! grep -q '^OK (' "$out/result.txt"; then
@@ -52,6 +54,6 @@ fi
 release=$(find "$apks" -name app-release.apk)
 if [ -n "$release" ] && ! python3 release_check.py "$release" "$server"; then
   adb exec-out screencap -p >"$out/release.png" || true
-  adb logcat -d | grep -E ' (SpeedLimit|AndroidRuntime|DEBUG) *:' | tail -n 100 || true
+  adb logcat -d | grep -E ' (SpeedLimit|AndroidRuntime|DEBUG) *:|com\.mazmk\.speedlimit' | tail -n 100 || true
   exit 1
 fi

@@ -119,6 +119,7 @@ def server():
                 s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
             s.bind((any_address, port))
             meters = {}
+            reports = {}
             while True:
                 data, peer = s.recvfrom(65535)
                 if data[:1] == b"D":
@@ -128,8 +129,11 @@ def server():
                 elif data[:1] == b"U":
                     meters.setdefault(peer, Meter()).add(len(data))
                 elif data[:1] == b"R":
-                    m = meters.pop(peer, Meter())
-                    s.sendto(json.dumps([m.rate(), m.total]).encode(), peer)
+                    # The answer can be lost, so the client may ask for it again.
+                    if peer in meters:
+                        m = meters.pop(peer)
+                        reports[peer] = json.dumps([m.rate(), m.total]).encode()
+                    s.sendto(reports.get(peer, b"[0, 0]"), peer)
                 else:  # echo, also used as a stand-in for DNS on port 53
                     s.sendto(data, peer)
 
@@ -609,13 +613,19 @@ def unlimited_throughput(w):
         cpu = lambda: sum(map(int, open(f"/proc/{w.engine.pid}/stat").read().split()[13:15]))
         direct = w.run_direct(kind, 5)[0] * 8 / 1e6
         before = cpu()
-        speed = w.run(kind, seconds=5)[0] * 8 / 1e6
+        process = w.start(kind, seconds=5)
+        time.sleep(4)
+        sockets = subprocess.run(["ip", "netns", "exec", w.server, "ss", "-tinH"],
+                                 capture_output=True, text=True).stdout
+        speed = w.result(process)[0] * 8 / 1e6
         load = (cpu() - before) / os.sysconf("SC_CLK_TCK") / 5 * 100
         ROWS.append((f"Unlimited {kind}load, Mbit/s (engine CPU {load:.0f}%)", 0, speed, 0, 0))
         ROWS.append((f"The same {kind}load without SpeedLimit, Mbit/s", 0, direct, 0, 0))
         # What a single connection reaches on a lossy network is up to chance and to TCP itself.
         if not w.options.sanitized and not w.options.loss:
-            assert speed > min(200, direct * 0.6), f"{kind}: {speed:.0f} of {direct:.0f} Mbit/s"
+            # The server's own view tells which side held the transfer back.
+            assert speed > min(200, direct * 0.6), \
+                f"{kind}: {speed:.0f} of {direct:.0f} Mbit/s\n{sockets}"
 
 
 PARALLEL = [tcp_64, tcp_128, tcp_512, tcp_1000, tcp_5000, ipv6, udp_limits, per_app_limits,

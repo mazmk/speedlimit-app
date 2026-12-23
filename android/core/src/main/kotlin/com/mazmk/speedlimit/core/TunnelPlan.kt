@@ -28,8 +28,8 @@ sealed interface TunnelPlan {
                 mutableSetOf(),
                 isInstalled,
             )
-            val everything = lockdown || config.globalDown != null || config.globalUp != null ||
-                restricted.isEmpty()
+            val everything = lockdown || config.measureAllApps || config.globalDown != null ||
+                config.globalUp != null || restricted.isEmpty()
             return if (everything) {
                 AllApps(config.includeLocalNetwork)
             } else {

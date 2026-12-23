@@ -22,8 +22,17 @@ Signed with a free Apple account, the iPhone app opens but can't limit or block 
 2. Allow your browser to install apps when Android asks.
 3. Open SpeedLimit, turn on **Limiter** and accept Android's VPN request.
 
-To get normal internet back, turn **Limiter** off, press **Stop** in the notification, or disconnect
-SpeedLimit in Android's VPN settings.
+To get normal internet back, turn **Limiter** off, press **Stop** in the notification, use the quick
+settings tile, or disconnect SpeedLimit in Android's VPN settings.
+
+## What the Android app does
+
+- **Dashboard:** the switch, live speeds with a graph, limits for all apps, and the network in use.
+- **Apps:** search and sort every app that can use the internet, and set each one to normal, limited
+  (with its own download and upload limit) or blocked.
+- **Activity:** which apps use the internet right now, and how much each used today, in 7 days and in
+  30 days.
+- **Settings:** bytes or bits, theme, start after a restart, export, import and reset.
 
 ## Install on iPhone
 
@@ -45,7 +54,7 @@ that signs it decides what the app can do.
 |---|---|
 | `android/app` | Compose user interface |
 | `android/core` | Units, configuration and rules (plain Kotlin) |
-| `android/data` | Saved settings |
+| `android/data` | Settings, app rules and usage history (Room) |
 | `android/networking` | VPN service and the C++ packet engine |
 | `ios` | iPhone app and its extensions, see [its README](ios/README.md) |
 | `docs` | [Feasibility](docs/FEASIBILITY.md), [architecture](docs/ARCHITECTURE.md), [compatibility](docs/COMPATIBILITY.md), [networking](docs/NETWORKING.md), [testing](docs/TESTING.md), [releases](docs/RELEASES.md) |
@@ -54,7 +63,7 @@ Build the Android app with JDK 21, the Android SDK, NDK 28.2 and CMake 3.31:
 
 ```sh
 cd android
-./gradlew assembleDebug :core:test
+./gradlew assembleDebug :core:test testDebugUnitTest
 ```
 
 All rights reserved, see [LICENSE](LICENSE). Third-party parts are listed in

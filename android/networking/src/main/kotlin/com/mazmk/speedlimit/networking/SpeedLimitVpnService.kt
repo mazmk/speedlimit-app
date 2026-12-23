@@ -25,11 +25,14 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.mazmk.speedlimit.core.Bytes
 import com.mazmk.speedlimit.core.Config
 import com.mazmk.speedlimit.core.EngineRules
 import com.mazmk.speedlimit.core.Routes
 import com.mazmk.speedlimit.core.TunnelPlan
+import com.mazmk.speedlimit.core.UsageMeter
 import com.mazmk.speedlimit.data.ConfigStore
+import com.mazmk.speedlimit.data.UsageStore
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +55,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class SpeedLimitVpnService : VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val store by lazy { ConfigStore.get(this) }
+    private val usage by lazy { UsageStore.get(this) }
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
 
     private var engine: NativeEngine? = null
@@ -60,6 +64,8 @@ class SpeedLimitVpnService : VpnService() {
     private var network: Network? = null
     private var dnsServers = emptyList<String>()
     private var watchingSystem = false
+    private var meter = UsageMeter()
+    private var usageSavedAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -87,6 +93,8 @@ class SpeedLimitVpnService : VpnService() {
 
     private fun start() {
         EngineState.mutable.value = EngineState(Status.STARTING)
+        meter = UsageMeter()
+        usageSavedAt = SystemClock.elapsedRealtime()
         // The callback reports the same shortly, but the first lookups shouldn't have to wait.
         network = connectivity.activeNetwork?.takeIf {
             connectivity.getNetworkCapabilities(it)
@@ -207,6 +215,11 @@ class SpeedLimitVpnService : VpnService() {
             }
             val now = SystemClock.elapsedRealtime()
             publish(counters, previous, now - previousAt)
+            meter.update(counters)
+            if (now - usageSavedAt >= SAVE_USAGE_MILLIS) {
+                usageSavedAt = now
+                saveUsage()
+            }
             previous = counters
             previousAt = now
         }
@@ -238,6 +251,26 @@ class SpeedLimitVpnService : VpnService() {
         EngineState.mutable.value = EngineState.mutable.value.copy(total = total, apps = apps)
     }
 
+    private fun UsageMeter.update(counters: NativeEngine.Counters) =
+        update(counters.apps.associate { it.uid to Bytes(it.down, it.up) })
+
+    private fun saveUsage() {
+        val byApp = mutableMapOf<String, Bytes>()
+        for ((uid, bytes) in meter.drain()) {
+            val app = appOf(uid)
+            byApp[app] = (byApp[app] ?: Bytes(0, 0)) + bytes
+        }
+        usage.add(byApp)
+    }
+
+    /** Apps that share a UID can't be told apart, so one of them stands for all. */
+    private fun appOf(uid: Int): String {
+        if (uid == EngineState.UNIDENTIFIED) return UsageStore.UNIDENTIFIED
+        val packages = packageManager.getPackagesForUid(uid)?.sorted() ?: return UsageStore.SYSTEM
+        val rules = store.config.value.apps
+        return packages.firstOrNull { it in rules } ?: packages.first()
+    }
+
     private fun publishStatus() {
         if (engine == null) return
         val status = if (network == null) Status.WAITING_FOR_NETWORK else Status.ACTIVE
@@ -245,6 +278,7 @@ class SpeedLimitVpnService : VpnService() {
             status = status,
             problem = null,
             measuresAllApps = plan is TunnelPlan.AllApps,
+            lockdown = isLockdownEnabled,
         )
     }
 
@@ -342,6 +376,12 @@ class SpeedLimitVpnService : VpnService() {
         val running = engine
         engine = null
         plan = null
+        if (running != null) {
+            if (state.problem != Problem.ENGINE_STALLED) {
+                running.counters(LAST_COUNT_MILLIS)?.let { meter.update(it) }
+            }
+            saveUsage()
+        }
         running?.close()  // closes the tunnel, so normal networking is back when this returns
         if (watchingSystem) {
             watchingSystem = false
@@ -349,7 +389,9 @@ class SpeedLimitVpnService : VpnService() {
             unregisterReceiver(packageReceiver)
         }
         network = null
-        EngineState.mutable.value = state
+        // Another VPN can only take over after the user has turned the setting off.
+        val lockdown = EngineState.mutable.value.lockdown && state.problem != Problem.ANOTHER_VPN
+        EngineState.mutable.value = state.copy(lockdown = lockdown)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
         val finished = work
@@ -432,6 +474,8 @@ class SpeedLimitVpnService : VpnService() {
 
         private const val STALL_MILLIS = 5_000
         private const val WATCHDOG_MILLIS = 30_000L
+        private const val LAST_COUNT_MILLIS = 200
+        private const val SAVE_USAGE_MILLIS = 60_000L
         private const val MAX_RESTARTS = 3
         private const val RESTART_WINDOW_MILLIS = 5 * 60_000L
 
