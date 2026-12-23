@@ -446,8 +446,9 @@ def app_limit_without_global(w):
     free = w.run("down", APP_B, seconds=3)[0]
     check_rate("App limit only, download", w.result(down)[0], 200 * KB, 0.05)
     check_rate("App limit only, upload", w.result(up)[0], 100 * KB, 0.05)
-    # Five times the limited app at least. A lossy network can't carry much more on one connection.
-    enough = 1000 * KB if w.options.loss else 5000 * KB
+    # Five times the limited app at least. With delay or loss, one new connection may not get much
+    # further in three seconds: see "without SpeedLimit" in the report for the bare network.
+    enough = 1000 * KB if w.options.loss or w.options.delay else 5000 * KB
     assert free > enough, f"unlimited app got only {free / KB:.0f} KB/s"
 
 
@@ -506,7 +507,8 @@ def changes_while_running(w):
     measure("Raised during a download", 1000 * KB)
     w.command("rules 0 0")
     total = w.result(download)[1]
-    assert total > 20_000 * KB, f"stayed slow after the limit was removed: {total}"
+    # The limited phases add up to about 9 MB, and staying at the last limit would give 12.5 MB.
+    assert total > 15_000 * KB, f"stayed slow after the limit was removed: {total}"
 
 
 def dns(w):
