@@ -102,6 +102,18 @@ row counts only the test's own upload, and other apps may have used part of the 
 uses a virtual network, so this says nothing about Wi-Fi, mobile data, battery use or Samsung's
 background limits.
 
+The release APK was then used through its interface with a limit of 64000 B/s for all apps (commit
+d72b471):
+
+| Moment | Android 10 | Android 16 |
+|---|---|---|
+| After turning the limiter on, one app | 64260 | 61188 |
+| After installing an update | 64120 | 61188 |
+| After restarting the phone, all apps together | 63957 | 63660 |
+
+After the restart on Android 16, five apps of the system shared the limit with the test, which got 13300
+B/s. The restart was checked with the limiter's own count for that reason.
+
 **One unexplained failure.** In the a45afa0 run on Android 16, a download that started one second after
 stopping the limiter got no data for its three seconds. The test ended there, so it isn't known when
 the connection came back or why it failed. It didn't happen again in 80 further stops, 40 on each
