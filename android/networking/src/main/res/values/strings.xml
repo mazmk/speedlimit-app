@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speedlimit_vpn_name">SpeedLimit</string>
+    <string name="speedlimit_channel">Limiter status</string>
+    <string name="speedlimit_running">Your limits are active. Traffic is processed on this phone.</string>
+    <string name="speedlimit_stopped">Limits and blocks are off. Tap for details.</string>
+    <string name="speedlimit_stop">Stop</string>
+</resources>

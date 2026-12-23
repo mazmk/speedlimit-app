@@ -1,0 +1,117 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", "VERSION", ".github/workflows/android-ci.yml"]
+  pull_request:
+    paths: ["android/**", "VERSION", ".github/workflows/android-ci.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: android
+
+jobs:
+  engine:
+    name: Engine on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CPP: networking/src/main/cpp
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ninja-build iproute2 iputils-ping
+          sudo modprobe -a tun sch_netem || sudo apt-get install -yq "linux-modules-extra-$(uname -r)"
+          cmake -S $CPP -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/host
+          cmake -S $CPP -B build/sanitized -G Ninja -DSANITIZE=ON
+          cmake --build build/sanitized
+      - name: Unit tests
+        run: ctest --test-dir build/sanitized --output-on-failure
+      - name: Real traffic, ideal network
+        run: sudo python3 $CPP/host/e2e_test.py build/host --report build/ideal.md
+      - name: Real traffic, 40 ms round trip and 0.5% loss
+        if: ${{ !cancelled() }}
+        run: sudo python3 $CPP/host/e2e_test.py build/host --delay 40 --loss 0.5 --report build/lossy.md
+      - name: Real traffic with memory checks
+        if: ${{ !cancelled() }}
+        run: sudo python3 $CPP/host/e2e_test.py build/sanitized --sanitized --seconds 4
+      - name: Publish measurements
+        if: ${{ !cancelled() }}
+        run: cat build/ideal.md build/lossy.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: engine-measurements
+          path: android/build/*.md
+
+  build:
+    name: Build, unit tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :core:test lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
+      - uses: actions/upload-artifact@v7
+        with:
+          name: speedlimit-debug-apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: build-reports
+          path: android/*/build/reports
+
+  device:
+    name: Android ${{ matrix.api }} emulator
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version we support, and the one we target.
+        api: [29, 36]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: speedlimit-debug-apk
+          path: android/apk
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Test on the emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: android
+          script: bash device_test.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: device-${{ matrix.api }}
+          path: android/build/device

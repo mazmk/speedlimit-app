@@ -1,0 +1,155 @@
+package com.mazmk.speedlimit
+
+import android.net.VpnService
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mazmk.speedlimit.core.AppMode
+import com.mazmk.speedlimit.core.AppRule
+import com.mazmk.speedlimit.core.Config
+import com.mazmk.speedlimit.data.ConfigStore
+import com.mazmk.speedlimit.networking.EngineState
+import com.mazmk.speedlimit.networking.SpeedLimitVpnService
+import com.mazmk.speedlimit.networking.Status
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Checks the whole path on a real Android system: consent, service, tunnel, owner lookup, limits
+ * and blocking. The shell (UID 2000) plays "another app", because our own app is outside the tunnel.
+ *
+ * Needs `e2e_test.py --server` running on a computer. See docs/TESTING.md.
+ */
+@RunWith(AndroidJUnit4::class)
+class LimiterDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val store = ConfigStore.get(context)
+    private val server =
+        InstrumentationRegistry.getArguments().getString("server") ?: "10.0.2.2" // emulator's host
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(
+            instrumentation.uiAutomation.executeShellCommand(command),
+        ).bufferedReader().use { it.readText() }
+
+    // executeShellCommand() can't do pipes, so the probes live in a script.
+    private val script = File(context.externalCacheDir, "probe.sh")
+
+    private fun probe(kind: String, seconds: Int = 1): String =
+        shell("sh ${script.path} $kind $server $seconds").trim().also { Log.i(TAG, "$kind: $it") }
+
+    private fun downloadSpeed(seconds: Int): Long = probe("down", seconds).toLong() / seconds
+
+    @Before
+    fun setUp() {
+        script.writeText(
+            """
+            case ${"$"}1 in
+              down) (echo D; sleep ${"$"}3) | timeout ${"$"}3 nc ${"$"}2 8000 | wc -c ;;
+              up) (printf U; timeout ${"$"}3 cat /dev/zero) | timeout 30 nc -q 20 ${"$"}2 8000 ;;
+              udp) (echo hello; sleep 1) | timeout 2 nc -u ${"$"}2 8000 ;;
+              dns) ping -c 1 -W 1 one.one.one.one 2>&1 | head -n 1 ;;
+            esac
+            """.trimIndent() + "\n",
+        )
+        shell("appops set ${context.packageName} ACTIVATE_VPN allow")
+        assertNull("VPN consent", VpnService.prepare(context))
+        shell("am start -W -n ${context.packageName}/com.mazmk.speedlimit.MainActivity")
+        configure(Config(includeLocalNetwork = true))
+    }
+
+    @After
+    fun tearDown() {
+        SpeedLimitVpnService.stop(context)
+        waitFor(Status.OFF)
+    }
+
+    private fun waitFor(status: Status) = runBlocking {
+        withTimeout(15_000) { EngineState.current.first { it.status == status } }
+    }
+
+    private fun configure(config: Config) = store.update { config.copy(enabled = it.enabled) }
+
+    private fun start(config: Config) {
+        configure(config)
+        SpeedLimitVpnService.start(context)
+        waitFor(Status.ACTIVE)
+        Thread.sleep(1000) // Android applies the new routing just after establish() returns
+    }
+
+    private fun assertNear(label: String, expected: Long, actual: Long, tolerance: Double) {
+        Log.i(TAG, "$label: configured $expected B/s, observed $actual B/s")
+        val error = (actual - expected).toDouble() / expected
+        assertTrue("$label: $actual B/s, expected $expected B/s", error in -tolerance..tolerance)
+    }
+
+    @Test
+    fun globalLimitsHoldAndCanChange() {
+        val free = downloadSpeed(3)
+        assertTrue("needs a faster connection to the server: $free B/s", free > 3_000_000)
+
+        start(Config(globalDown = 512_000, globalUp = 256_000, includeLocalNetwork = true))
+        assertNear("download", 512_000, downloadSpeed(10), 0.08)
+        val upload = probe("up", 6) // answered by the server: [speed, total]
+        assertNear("upload", 256_000, upload.trim('[').substringBefore('.').toLong(), 0.08)
+
+        store.update { it.copy(globalDown = 128_000) }
+        assertNear("download, new limit", 128_000, downloadSpeed(10), 0.12)
+
+        SpeedLimitVpnService.stop(context)
+        waitFor(Status.OFF)
+        Thread.sleep(1000)
+        assertTrue("normal speed is back", downloadSpeed(3) > 3_000_000)
+    }
+
+    @Test
+    fun oneAppCanBeLimited() {
+        start(
+            Config(
+                apps = mapOf(SHELL to AppRule(AppMode.LIMITED, down = 256_000)),
+                includeLocalNetwork = true,
+            ),
+        )
+        assertNear("app download", 256_000, downloadSpeed(8), 0.08)
+        // Proves that Android told us which app the connection belongs to.
+        val traffic = runBlocking {
+            withTimeout(5_000) { EngineState.current.first { SHELL_UID in it.apps } }
+        }.apps.getValue(SHELL_UID)
+        assertTrue("$traffic", traffic.downTotal > 1_500_000)
+    }
+
+    @Test
+    fun oneAppCanBeBlocked() {
+        start(Config(includeLocalNetwork = true))
+        assertTrue(downloadSpeed(2) > 0)
+        assertEquals("hello", probe("udp"))
+        val lookup = probe("dns")
+        assertTrue(lookup, lookup.startsWith("PING one.one.one.one ("))
+
+        store.update { it.copy(apps = mapOf(SHELL to AppRule(AppMode.BLOCKED))) }
+        Thread.sleep(2000) // moves to a new tunnel that holds only this app
+        assertEquals("a blocked app downloaded something", 0L, downloadSpeed(3))
+        assertEquals("", probe("udp"))
+
+        store.update { it.copy(apps = emptyMap()) }
+        Thread.sleep(2000)
+        assertTrue("unblocked", downloadSpeed(2) > 0)
+    }
+
+    private companion object {
+        const val TAG = "SpeedLimitTest"
+        const val SHELL = "com.android.shell"
+        const val SHELL_UID = 2000
+    }
+}
