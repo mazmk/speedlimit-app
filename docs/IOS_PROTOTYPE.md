@@ -31,7 +31,7 @@ Linux, 6 seconds each, loopback server behind the tunnel. These say nothing abou
 
 GitHub's Mac runners repeat these measurements in every CI run, with a tolerance of 5%, or 10% for UDP. They showed that 50 ms of burst credit, the initial value in ARCHITECTURE.md, is too little: when the system paused the process, uploads came out up to 8% slow. The prototype uses 200 ms.
 
-GitHub's Macs are often overloaded and then carry as little as 6 MB/s of uploads without any limit, so a 5 MB/s upload measured 7.7% slow there. A profile showed the engine waiting about 80% of the time, so the machine sets that ceiling. The test therefore measures the unlimited speed first and uses at most a third of it as its highest limit, but at least 1 MB/s.
+GitHub's Macs are often overloaded and then carry as little as 6 MB/s of uploads without any limit, so a 5 MB/s upload measured 7.7% slow there. A profile showed the engine waiting about 80% of the time, so the machine sets that ceiling. The test therefore measures the unlimited speed first and uses at most a third of it as its highest limit, but at least 1 MB/s. Their speed also changes from one second to the next, so a result that is too slow is measured up to two more times. A result that is too fast fails at once.
 
 Speeds count TCP and UDP contents, not packet headers. Header bytes add a few percent on the network.
 

@@ -37,13 +37,33 @@ func host(v6: Bool = false) -> String {
     return v6 ? "fd99::\(String(nextHost, radix: 16))" : "10.99.\(nextHost / 250).\(nextHost % 250 + 1)"
 }
 
-func check(_ name: String, _ measured: Double, target: Double, tolerance: Double) {
-    let error = (measured - target) / target
-    let passed = abs(error) <= tolerance
-    if !passed { failures += 1 }
-    print(String(format: "%@  %@  target %@  measured %@  error %+.1f%%", passed ? "ok  " : "FAIL",
-                 name.padding(toLength: 44, withPad: " ", startingAt: 0), ByteFormat.speed(target).padding(toLength: 9, withPad: " ", startingAt: 0),
-                 ByteFormat.speed(measured).padding(toLength: 9, withPad: " ", startingAt: 0), error * 100))
+struct Expected {
+    var name: String
+    var target: Double
+    var tolerance = 0.05
+}
+
+/// Compares measured speeds with their targets.
+///
+/// Other work on the computer can only make a result too slow, so slow results get two more
+/// attempts. A speed above its limit fails at once, and an engine that is always slow still fails.
+func check(_ expected: [Expected], measure: () throws -> [Double]) rethrows {
+    for attempt in 1...3 {
+        let speeds = try measure()
+        let errors = zip(speeds, expected).map { ($0 - $1.target) / $1.target }
+        let isTooFast = zip(errors, expected).contains { $0 > $1.tolerance }
+        let isTooSlow = zip(errors, expected).contains { $0 < -$1.tolerance }
+        let isLast = isTooFast || !isTooSlow || attempt == 3
+        for (index, item) in expected.enumerated() {
+            let passed = abs(errors[index]) <= item.tolerance
+            if !passed && isLast { failures += 1 }
+            print(String(format: "%@  %@  target %@  measured %@  error %+.1f%%", passed ? "ok  " : isLast ? "FAIL" : "slow",
+                         item.name.padding(toLength: 44, withPad: " ", startingAt: 0),
+                         ByteFormat.speed(item.target).padding(toLength: 9, withPad: " ", startingAt: 0),
+                         ByteFormat.speed(speeds[index]).padding(toLength: 9, withPad: " ", startingAt: 0), errors[index] * 100))
+        }
+        if isLast { return }
+    }
 }
 
 func check(_ name: String, _ condition: Bool) {
@@ -104,23 +124,27 @@ func limits(upTo maximum: Double) -> [Int] {
 
 for limit in limits(upTo: unlimitedDownload) {
     configure { $0.downloadLimit = limit }
-    check("TCP download", measure([try Client(.download, host())])[0], target: Double(limit), tolerance: 0.05)
+    try check([Expected(name: "TCP download", target: Double(limit))]) { measure([try Client(.download, host())]) }
 }
 for limit in limits(upTo: unlimitedUpload) {
     configure { $0.uploadLimit = limit }
-    check("TCP upload", try measureUpload(), target: Double(limit), tolerance: 0.05)
+    try check([Expected(name: "TCP upload", target: Double(limit))]) { [try measureUpload()] }
 }
 configure { $0.downloadLimit = 1_000_000 }
 if tunnel.hasIPv6 {
-    check("TCP download over IPv6", measure([try Client(.download, host(v6: true))])[0], target: 1_000_000, tolerance: 0.05)
+    try check([Expected(name: "TCP download over IPv6", target: 1_000_000)]) { measure([try Client(.download, host(v6: true))]) }
 } else {
     print("skip  IPv6 isn't available on this computer")
 }
-check("8 TCP downloads together", measure(try (0..<8).map { _ in try Client(.download, host()) }).reduce(0, +), target: 1_000_000, tolerance: 0.05)
-check("UDP download, sender ignores the limit", measure([try Client(.udpFlood, host())])[0], target: 1_000_000, tolerance: 0.10)
-
-// The flood must be over, or it would take its share of the next test.
-Thread.sleep(forTimeInterval: 2)
+try check([Expected(name: "8 TCP downloads together", target: 1_000_000)]) {
+    [measure(try (0..<8).map { _ in try Client(.download, host()) }).reduce(0, +)]
+}
+try check([Expected(name: "UDP download, sender ignores the limit", target: 1_000_000, tolerance: 0.10)]) {
+    let speeds = measure([try Client(.udpFlood, host())])
+    // The flood must be over, or it would take its share of the next test.
+    Thread.sleep(forTimeInterval: 2)
+    return speeds
+}
 
 // MARK: Apps
 
@@ -128,13 +152,15 @@ configure {
     $0.downloadLimit = 1_024_000
     $0.rules["a"] = AppRule(mode: .limited, downloadLimit: 256_000)
 }
-let limited = try Client(.download, host())
-let busy = try (0..<4).map { _ in try Client(.download, host()) }
-identify(limited, as: "a")
-busy.forEach { identify($0, as: "b") }
-let shared = measure([limited] + busy)
-check("Limited app beside a busy one", shared[0], target: 256_000, tolerance: 0.05)
-check("The busy app gets the rest", shared.dropFirst().reduce(0, +), target: 768_000, tolerance: 0.05)
+try check([Expected(name: "Limited app beside a busy one", target: 256_000),
+           Expected(name: "The busy app gets the rest", target: 768_000)]) {
+    let limited = try Client(.download, host())
+    let busy = try (0..<4).map { _ in try Client(.download, host()) }
+    identify(limited, as: "a")
+    busy.forEach { identify($0, as: "b") }
+    let speeds = measure([limited] + busy)
+    return [speeds[0], speeds.dropFirst().reduce(0, +)]
+}
 
 configure { $0.rules["c"] = AppRule(mode: .blocked) }
 let victim = try Client(.download, host())
