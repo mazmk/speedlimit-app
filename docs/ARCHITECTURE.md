@@ -6,7 +6,8 @@ Phase 2 of the project brief. Based on [FEASIBILITY.md](FEASIBILITY.md). Values 
 
 - **Two native apps** with separate UI, storage and VPN integration.
 - **The same engine design on both:** a local tunnel that ends each flow on the device, applies the rules, and forwards data through ordinary sockets.
-- **Android first, with all features.** iOS follows with global limits only, after an early App Review test.
+- **All features on both platforms.** Android comes first. iOS starts with a test of per-app identification on the real iPhone.
+- **Personal use:** installed directly on the owner's devices, not through app stores.
 - **Shaping:** hierarchical token buckets with fair queueing between apps and between flows.
 
 ```
@@ -41,7 +42,7 @@ Each platform gets its own integration of the stack, and both must pass the same
 ### TCP
 
 1. A SYN arrives from the tunnel.
-2. Look up the owning UID (Android), then the app's rule.
+2. Identify the app, then find its rule. Android looks up the UID. iOS uses the filter, as described in section 8.
 3. **Blocked:** answer with a reset, so the app fails quickly. Open no outside socket.
 4. **Otherwise:** open a protected socket to the real destination. Complete the app's handshake only after that succeeds, so connection errors stay truthful.
 5. Relay both ways through the shaper.
@@ -126,7 +127,7 @@ Values are KiB/s. Both designs hold the total to within 0.1%. Simple buckets nea
 - App limits are ceilings, not reservations.
 - Turning a rule off keeps its values.
 - If an app shares a UID with others, the rule covers the group and the screen lists the members.
-- **Failed lookup while any app is blocked:** drop the first packet and look up again when the app retries. If it still fails, refuse the flow. This stops a blocked app slipping through as "unidentified". With no blocks active, the flow is allowed.
+- **Failed lookup while any app is blocked (Android):** drop the first packet and look up again when the app retries. If it still fails, refuse the flow. This stops a blocked app slipping through as "unidentified". With no blocks active, the flow is allowed. On iOS the filter blocks by app directly, so this case doesn't arise.
 - Changes apply immediately. Existing flows move to the new limit, and flows of a newly blocked app are reset.
 
 ## 6. Which apps enter the tunnel (Android)
@@ -157,36 +158,61 @@ android/
 - The UI observes one `StateFlow<EngineState>`, published at most once per second and only while someone is watching.
 - WorkManager is used only for housekeeping such as trimming history.
 
-**Manifest:** `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, a service protected by `BIND_VPN_SERVICE`, and a `<queries>` entry for launcher apps. `INTERNET` is needed to forward traffic. The app itself contacts no server.
+**Manifest:** `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, a service protected by `BIND_VPN_SERVICE`, `QUERY_ALL_PACKAGES` to list every app, and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. `INTERNET` is needed to forward traffic. The app itself contacts no server.
 
 ## 8. iOS structure
 
 ```
 ios/
   SpeedLimit/     SwiftUI app
-  PacketTunnel/   NEPacketTunnelProvider extension
+  PacketTunnel/   NEPacketTunnelProvider extension: all speed limits
+  FilterData/     NEFilterDataProvider extension: identifies and blocks apps
+  FilterControl/  NEFilterControlProvider extension: passes identities on
   Networking/     tunnel settings, stack integration, sockets
   Limiter/        shaper, scheduler, accounting
   Shared/         configuration and state types
 ```
 
-- The extension uses default routes for IPv4 and IPv6, with local networks excluded. `includeAllNetworks` stays off.
+### Identifying apps (Route A)
+
+```
+ app opens connection
+        │
+        ▼
+ FilterData ── blocked app? ──▶ drop
+        │ app has a limit, or per-app speeds are on
+        ▼ "need rules"
+ FilterControl ── app + addresses ──▶ App Group ──▶ PacketTunnel ──▶ app's token bucket
+```
+
+- The filter allows everything else at once and stays out of the way.
+- Until a connection is identified, it shares the global limit. If it's never identified, it stays in "Unidentified".
+- Matching uses protocol, local port and remote address. If the local port is missing, it uses remote address and time. When two apps fit, the connection stays unidentified and isn't guessed.
+- Only the filter blocks apps, so blocking keeps working even when identification for limits fails.
+- The shared record holds the current connections only and is overwritten in place.
+
+**Test before building the interface.** On the owner's iPhone, with tunnel and filter both running: does the filter name the right app, is the local port present, and are at least 95% of connections matched within 100 ms? If not, switch to Route B (per-app proxy) and then Route C (MDM), described in [FEASIBILITY.md](FEASIBILITY.md#44-per-app-speed-limits-three-routes). Because the shaper takes an app identifier as input, it doesn't change between routes.
+
+### Other iOS points
+
+- The tunnel uses default routes for IPv4 and IPv6, with local networks excluded. `includeAllNetworks` stays off.
 - Configuration is a small versioned JSON file in the App Group, which is easier to read safely from a memory-limited extension than a database. The app can use SwiftData for history.
 - Live values reach the app through provider messages while it's open.
-- Flow count is capped (*initial:* 512) and total memory target is 30 MiB, which leaves headroom under 50 MiB.
-- The Applications tab explains the platform limit. There are no per-app controls.
+- Flow count is capped (*initial:* 512) and the tunnel's memory target is 30 MiB. The filter data extension keeps no per-connection buffers.
+- The Applications screen lists apps as the filter sees them, since iOS can't list installed apps.
+- Builds use development signing. Settings shows the signing expiry date.
 
 ## 9. Stored data
 
 | Entity | Fields |
 |---|---|
 | Global settings | limiter on/off, download limit, upload limit, unit, theme, startup preference, created, modified |
-| App rule (Android) | package name, mode (normal, limited, blocked), rule on/off, download limit, upload limit, created, modified |
+| App rule | package name or bundle identifier, mode (normal, limited, blocked), rule on/off, download limit, upload limit, created, modified |
 | Usage history | time bucket, UID or "total", bytes down, bytes up. No addresses or names |
 
 - "Unlimited" is stored as null, never as zero.
 - Limits are validated from 8 KB/s to 10 GB/s. Lower values make most connections time out. Blocking is a separate mode.
-- Rules are keyed by package name and resolved to a UID when the tunnel starts and when apps are installed or removed.
+- Android rules are keyed by package name and resolved to a UID when the tunnel starts and when apps are installed or removed.
 - Every schema change has a migration and a test. Exported files carry a version number.
 
 ## 10. States and failure behaviour
@@ -212,6 +238,7 @@ The exception is Android's "Block connections without VPN". If the user enables 
 | Another VPN takes over | Stop, show "Another VPN took over", and don't fight to restart |
 | Wi-Fi to mobile | Close sockets on the lost network, refresh DNS servers, keep the tunnel |
 | Reboot | Always-on VPN restarts it. Otherwise offer a notification |
+| iOS filter stops or misbehaves | Turn the filter off from the app. If the app can't, guide the user to Settings, because a broken filter may cut internet |
 | Low memory | Drop UDP queues first, then refuse new flows, then close |
 
 The notification always has a Stop action. A Quick Settings tile gives a second way out.
@@ -220,7 +247,7 @@ The notification always has a Stop action. A Quick Settings tile gives a second 
 
 - No accounts, analytics, ads or crash-reporting SDK. No requests initiated by the app.
 - Addresses and ports live in memory for the life of a flow only.
-- Server names are not inspected.
+- Server names are not inspected. The iOS filter reads the app identifier and addresses, and never page content.
 - Release builds log no addresses. History can be cleared, and is excluded from cloud backup.
 
 ## 12. Testing
@@ -250,5 +277,6 @@ These are goals, not results. No accuracy claim is made until the test report ex
 2. How often does the UID lookup fail in practice?
 3. How closely do QUIC downloads follow a limit when packets are dropped?
 4. Do vendor Android builds keep the service alive?
-5. Does App Review accept the iOS tunnel?
-6. How much iOS traffic bypasses the tunnel on iOS 27?
+5. Does Route A identify apps reliably on the owner's iPhone?
+6. Can the content filter and tunnel run together without side effects?
+7. How much iOS traffic bypasses the tunnel on iOS 27?

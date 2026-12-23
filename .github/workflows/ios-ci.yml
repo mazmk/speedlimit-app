@@ -1,0 +1,97 @@
+name: iOS CI
+
+on:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios-ci.yml']
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios-ci.yml']
+  # The release workflow calls this one for the IPA.
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ''
+      build_number:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Intel Macs are used where possible, because GitHub often runs out of free Apple silicon ones.
+  test:
+    name: Engine tests
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Unit tests
+        working-directory: ios/Core
+        run: swift test
+      - name: Measure limits through a real tunnel interface
+        working-directory: ios/Core
+        run: |
+          swift build -c release --product TunBench
+          sudo .build/release/TunBench | tee bench.txt
+          { echo '### Engine measurements on this Mac runner, not on an iPhone'; echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+  app:
+    name: App and unsigned IPA
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the IPA
+        env:
+          VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          ios/scripts/build-ipa.sh "$VERSION" "$BUILD_NUMBER"
+          unzip -l ios/build/SpeedLimit-ios-unsigned.ipa
+          mkdir artifact
+          cp ios/build/SpeedLimit-ios-unsigned.ipa ios/ios-install-notes.md artifact/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: speedlimit-ios-ipa
+          path: artifact/
+          if-no-files-found: error
+
+  # The simulator takes long to start. Releases skip this, because the pull request covers it.
+  launch:
+    name: Launch in the simulator
+    if: inputs.version == ''
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Launch in the simulator and take a screenshot
+        working-directory: ios
+        run: |
+          step() { echo "$(date +%T) $*"; }
+          device="$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
+          step building
+          xcodebuild build -quiet -project SpeedLimit.xcodeproj -scheme SpeedLimit -configuration Debug \
+            -destination "id=$device" -derivedDataPath build
+          step starting the simulator
+          xcrun simctl bootstatus "$device" -b
+          step installing
+          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/SpeedLimit.app
+          step launching
+          xcrun simctl launch "$device" com.mazmk.speedlimit
+          sleep 30
+          step taking a screenshot
+          xcrun simctl io "$device" screenshot screenshot.png
+          # Still running means it didn't crash.
+          xcrun simctl spawn "$device" launchctl list | grep com.mazmk.speedlimit
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-screenshot
+          path: ios/screenshot.png
