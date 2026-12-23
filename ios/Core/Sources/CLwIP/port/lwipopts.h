@@ -1,6 +1,10 @@
 #ifndef SL_LWIPOPTS_H
 #define SL_LWIPOPTS_H
 
+/* Apple's system headers define different structs with these names. */
+#define ip6_hdr                         sl_ip6_hdr
+#define icmp6_hdr                       sl_icmp6_hdr
+
 /* Single-threaded, callback API only. The engine thread owns the stack. */
 #define NO_SYS                          1
 #define SYS_LIGHTWEIGHT_PROT            0
