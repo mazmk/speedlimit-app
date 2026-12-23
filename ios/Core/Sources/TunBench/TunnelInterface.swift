@@ -8,7 +8,6 @@ struct BenchError: Error, CustomStringConvertible {
     }
 }
 
-var diagPackets = 0, diagBatches = 0, diagWrites = 0
 /// A tunnel interface on Linux or macOS, with routes for the test addresses.
 final class TunnelInterface {
     private let descriptor: Int32
@@ -93,7 +92,6 @@ final class TunnelInterface {
                     guard count > Self.prefix else { return }
                     packets.append(Data(buffer[Self.prefix..<count]))
                 } while packets.count < 64 && poll(&waiting, 1, 0) > 0
-                diagPackets += packets.count; diagBatches += 1
                 handler(packets)
             }
         }
@@ -101,7 +99,6 @@ final class TunnelInterface {
     }
 
     func write(_ packet: Data, isIPv6: Bool) {
-        diagWrites += 1
         #if canImport(Darwin)
         var framed = Data([0, 0, 0, UInt8(isIPv6 ? AF_INET6 : AF_INET)])
         framed.append(packet)

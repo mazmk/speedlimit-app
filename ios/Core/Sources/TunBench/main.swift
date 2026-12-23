@@ -77,39 +77,38 @@ func measure(_ clients: [Client]) -> [Double] {
     return zip(before, after).map { Double($1 - $0) / elapsed }
 }
 
-if ProcessInfo.processInfo.environment["DIAG"] != nil {
-    configure { _ in }
-    let client = try Client(.upload, host())
-    client.start()
-    for _ in 0..<14 {
-        let b = servers.received, p = diagPackets, r = diagBatches, w = diagWrites
-        var u0 = rusage(); getrusage(RUSAGE_SELF, &u0)
-        Thread.sleep(forTimeInterval: 1)
-        var u1 = rusage(); getrusage(RUSAGE_SELF, &u1)
-        func t(_ x: timeval) -> Double { Double(x.tv_sec) + Double(x.tv_usec) / 1e6 }
-        print("DIAG MB/s", Double(servers.received - b) / 1e6, "packets", diagPackets - p, "batches", diagBatches - r, "writes", diagWrites - w,
-              "user", t(u1.ru_utime) - t(u0.ru_utime), "sys", t(u1.ru_stime) - t(u0.ru_stime))
-    }
-    exit(0)
-}
-
-// MARK: Global limits
-
-for limit in [64_000, 512_000, 5_000_000] {
-    configure { $0.downloadLimit = limit }
-    check("TCP download", measure([try Client(.download, host())])[0], target: Double(limit), tolerance: 0.05)
-}
-// Uploads are counted where they arrive, because the sender's own buffers hide the start.
-for limit in [64_000, 512_000, 5_000_000] {
-    configure { $0.uploadLimit = limit }
+/// Uploads are counted where they arrive, because the sender's own buffers hide the start.
+func measureUpload() throws -> Double {
     let client = try Client(.upload, host())
     client.start()
     Thread.sleep(forTimeInterval: 1.5)
     let before = servers.received
     let start = MonotonicClock.now
     Thread.sleep(forTimeInterval: seconds)
-    check("TCP upload", Double(servers.received - before) / (Double(MonotonicClock.now - start) / 1e9), target: Double(limit), tolerance: 0.05)
+    let speed = Double(servers.received - before) / (Double(MonotonicClock.now - start) / 1e9)
     client.stop()
+    return speed
+}
+
+// MARK: Global limits
+
+// A limit near the computer's own maximum can't be judged, and GitHub's Macs sometimes manage only
+// 6 MB/s. So the highest limit leaves room, but never falls below 1 MB/s: an engine that slow fails.
+configure { _ in }
+let unlimitedDownload = measure([try Client(.download, host())])[0]
+let unlimitedUpload = try measureUpload()
+print("      Without limits: download \(ByteFormat.speed(unlimitedDownload)), upload \(ByteFormat.speed(unlimitedUpload))")
+func limits(upTo maximum: Double) -> [Int] {
+    [64_000, 512_000, min(5_000_000, max(1_000_000, Int(maximum / 3)))]
+}
+
+for limit in limits(upTo: unlimitedDownload) {
+    configure { $0.downloadLimit = limit }
+    check("TCP download", measure([try Client(.download, host())])[0], target: Double(limit), tolerance: 0.05)
+}
+for limit in limits(upTo: unlimitedUpload) {
+    configure { $0.uploadLimit = limit }
+    check("TCP upload", try measureUpload(), target: Double(limit), tolerance: 0.05)
 }
 configure { $0.downloadLimit = 1_000_000 }
 if tunnel.hasIPv6 {
@@ -167,17 +166,6 @@ let beforeOff = changing.bytes
 Thread.sleep(forTimeInterval: 1)
 check("Switching off restores full speed on open connections", changing.bytes - beforeOff > 5_000_000)
 changing.stop()
-
-let unlimited = measure([try Client(.download, host())])[0]
-print("      Unlimited TCP download: \(ByteFormat.speed(unlimited)), \(ByteFormat.speed(unlimited, unit: .bits))")
-let unlimitedUpload = try Client(.upload, host())
-unlimitedUpload.start()
-Thread.sleep(forTimeInterval: 1)
-let beforeUpload = servers.received
-Thread.sleep(forTimeInterval: 3)
-let uploadSpeed = Double(servers.received - beforeUpload) / 3
-unlimitedUpload.stop()
-print("      Unlimited TCP upload: \(ByteFormat.speed(uploadSpeed)), \(ByteFormat.speed(uploadSpeed, unit: .bits))")
 
 // Many short connections, to find leaks.
 Thread.sleep(forTimeInterval: 1)
