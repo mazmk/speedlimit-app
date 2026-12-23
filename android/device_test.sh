@@ -3,7 +3,7 @@
 #
 #   device_test.sh [server address as seen from the device]     (default: the emulator's host)
 #
-# Expects the two APKs in apk/, or builds them.
+# Expects the debug and test APKs in apk/, or builds them. Checks a signed release APK there too.
 set -euo pipefail
 cd "$(dirname "$0")"
 server=${1:-10.0.2.2}
@@ -46,5 +46,12 @@ if ! grep -q '^OK (' "$out/result.txt"; then
   echo "What Android and SpeedLimit logged about the network:"
   grep -E ' (SpeedLimit[A-Za-z]*|Vpn|VpnService|ConnectivityService|netd|Netd|AndroidRuntime) *:' \
     "$out/logcat.txt" | tail -n 300 || true
+  exit 1
+fi
+
+release=$(find "$apks" -name app-release.apk)
+if [ -n "$release" ] && ! python3 release_check.py "$release" "$server"; then
+  adb exec-out screencap -p >"$out/release.png" || true
+  adb logcat -d | grep -E ' (SpeedLimit|AndroidRuntime|DEBUG) *:' | tail -n 100 || true
   exit 1
 fi

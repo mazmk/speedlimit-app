@@ -73,12 +73,24 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      - name: Make a one-time key, so that the release build can be installed on the emulators
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.keystore" -storepass "$password" \
+            -alias ci -keyalg RSA -keysize 2048 -dname CN=SpeedLimit-CI
+          {
+            echo "SPEEDLIMIT_KEYSTORE=$RUNNER_TEMP/ci.keystore"
+            echo "SPEEDLIMIT_KEYSTORE_PASSWORD=$password"
+            echo "SPEEDLIMIT_KEY_ALIAS=ci"
+          } >> "$GITHUB_ENV"
       - run: ./gradlew :core:test lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
       - uses: actions/upload-artifact@v7
         with:
-          name: speedlimit-debug-apk
+          name: test-apks
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -100,7 +112,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: speedlimit-debug-apk
+          name: test-apks
           path: android/apk
       - name: Allow hardware acceleration
         run: |
