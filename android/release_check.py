@@ -66,10 +66,16 @@ def wait_for(what, seconds, condition):
         time.sleep(2)
 
 
-def expect_limited(when, server):
-    observed = download_speed(server)
-    print(f"Release build, {when}: limit {LIMIT} B/s, observed {observed} B/s", flush=True)
-    assert LIMIT * 0.8 < observed < LIMIT * 1.1, f"the limit doesn't hold {when}"
+def expect_limited(when, server, attempts=1):
+    """The limit is shared by all apps, so while others are busy the speed can be lower, never higher."""
+    for _ in range(attempts):
+        observed = download_speed(server)
+        print(f"Release build, {when}: limit {LIMIT} B/s, observed {observed} B/s", flush=True)
+        assert observed < LIMIT * 1.1, f"the limit doesn't hold {when}"
+        if observed > LIMIT * 0.8:
+            return
+        time.sleep(10)
+    raise AssertionError(f"too slow {when}")
 
 
 def main(apk, server):
@@ -102,7 +108,7 @@ def main(apk, server):
     # Android tells apps about the restart only some time later.
     wait_for("the limiter", 120, lambda: TUNNEL in shell("ip addr", check=False))
     time.sleep(10)
-    expect_limited("after a restart", server)
+    expect_limited("after a restart", server, attempts=10)  # the system's own apps catch up first
 
     shell("input keyevent WAKEUP; wm dismiss-keyguard")
     shell(f"am start -W -n {PACKAGE}/.MainActivity")
