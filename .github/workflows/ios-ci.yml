@@ -19,6 +19,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   engine:
     name: Engine tests
@@ -28,7 +32,7 @@ jobs:
       run:
         working-directory: ios/Core
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Unit tests
         run: swift test
       - name: Measure limits through a real tunnel interface
@@ -43,16 +47,17 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the IPA
         env:
           VERSION: ${{ inputs.version }}
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           ios/scripts/build-ipa.sh "$VERSION" "$BUILD_NUMBER"
+          unzip -l ios/build/SpeedLimit-ios-unsigned.ipa
           mkdir artifact
           cp ios/build/SpeedLimit-ios-unsigned.ipa ios/ios-install-notes.md artifact/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: speedlimit-ios-ipa
           path: artifact/
@@ -63,7 +68,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build, launch and take a screenshot
         working-directory: ios
         run: |
@@ -77,9 +82,10 @@ jobs:
           xcrun simctl launch "$device" com.mazmk.speedlimit
           sleep 15
           xcrun simctl io "$device" screenshot screenshot.png
+          sips -Z 900 -s format jpeg screenshot.png --out small.jpg >/dev/null && echo "IMG:$(base64 -i small.jpg | tr -d '\n')" # temporary
           # Still running means it didn't crash.
           xcrun simctl spawn "$device" launchctl list | grep com.mazmk.speedlimit
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ios-screenshot
