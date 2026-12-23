@@ -180,7 +180,12 @@ def client(kind, host, seconds, extra):
     if kind == "udpdown":
         meter = Meter()
         s = udp_socket(host)
-        s.sendto(b"D" + struct.pack("!III", int(extra), 1200, int(seconds) + 1), (host, PORT))
+        request = b"D" + struct.pack("!III", int(extra), 1200, int(seconds) + 1)
+        s.sendto(request, (host, PORT))
+        try:
+            meter.add(len(s.recv(65535)))
+        except TimeoutError:  # the request itself can be lost
+            s.sendto(request, (host, PORT))
         while time.monotonic() < end:
             meter.add(len(s.recv(65535)))
         return [meter.rate(), meter.total]
@@ -232,11 +237,15 @@ def client(kind, host, seconds, extra):
     if kind == "udptry":
         s = udp_socket(host)
         s.connect((host, int(extra or PORT)))
-        try:
-            s.send(b"ping")
-            return ["reply" if s.recv(100) == b"ping" else "wrong", 0]
-        except OSError as error:
-            return [type(error).__name__, 0]
+        for _ in range(3):  # any single packet can be lost
+            try:
+                s.send(b"ping")
+                return ["reply" if s.recv(100) == b"ping" else "wrong", 0]
+            except TimeoutError:
+                pass
+            except OSError as error:
+                return [type(error).__name__, 0]
+        return ["TimeoutError", 0]
     if kind == "latency":  # round trips while something else is busy
         times = []
         s = udp_socket(host)

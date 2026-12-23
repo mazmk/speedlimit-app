@@ -121,6 +121,7 @@ jobs:
       - name: Show the screenshots (temporary)
         if: ${{ !cancelled() }}
         run: |
+          sudo apt-get install -yq imagemagick >/dev/null
           for f in screen screen-apps; do
             echo "IMG $f $(convert build/device/$f.png -resize 420x -quality 60 jpg:- | base64 -w0)"
           done

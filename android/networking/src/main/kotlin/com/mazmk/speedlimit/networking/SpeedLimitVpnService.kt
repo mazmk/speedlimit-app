@@ -13,8 +13,12 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -84,7 +88,10 @@ class SpeedLimitVpnService : VpnService() {
     private fun start() {
         EngineState.mutable.value = EngineState(Status.STARTING)
         // The callback reports the same shortly, but the first lookups shouldn't have to wait.
-        network = connectivity.activeNetwork
+        network = connectivity.activeNetwork?.takeIf {
+            connectivity.getNetworkCapabilities(it)
+                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true
+        }
         dnsServers = connectivity.getLinkProperties(network).dnsAddresses()
         watchSystem()
         work = scope.launch {
@@ -251,16 +258,19 @@ class SpeedLimitVpnService : VpnService() {
 
     // --- Things that change around us -----------------------------------------------------------
 
-    // Our app is outside the tunnel, so "default network" here is the real one.
+    // Asks for the best network that isn't a VPN. The app's plain "default network" won't do: after
+    // the tunnel is up, its DNS servers can turn into the tunnel's own.
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onLinkPropertiesChanged(changed: Network, properties: LinkProperties) {
-            val servers = properties.dnsAddresses()
+            val reported = properties.dnsAddresses()
             scope.launch(Dispatchers.Main) {
+                // A network that is still being set up may not have any DNS servers yet.
+                val servers = reported.ifEmpty { dnsServers }
                 val moved = network != null && network != changed
                 if (network == changed && servers == dnsServers) return@launch
                 network = changed
                 dnsServers = servers
-                Log.i(TAG, "TMP network $changed moved=$moved $servers")
+                Log.i(TAG, "TMP network $changed moved=$moved $servers $reported")
                 engine?.onNetworkChanged(servers, moved)
                 publishStatus()
             }
@@ -294,7 +304,17 @@ class SpeedLimitVpnService : VpnService() {
     private fun watchSystem() {
         if (watchingSystem) return
         watchingSystem = true
-        connectivity.registerDefaultNetworkCallback(networkCallback)
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            connectivity.registerBestMatchingNetworkCallback(
+                request, networkCallback, Handler(Looper.getMainLooper()),
+            )
+        } else {
+            connectivity.requestNetwork(request, networkCallback)
+        }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
