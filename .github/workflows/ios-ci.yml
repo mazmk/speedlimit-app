@@ -63,26 +63,30 @@ jobs:
           path: artifact/
           if-no-files-found: error
 
-  # The simulator is too slow on Intel. Releases skip this, because the pull request covers it.
+  # The simulator takes long to start. Releases skip this, because the pull request covers it.
   launch:
     name: Launch in the simulator
     if: inputs.version == ''
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: macos-26-intel
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Launch in the simulator and take a screenshot
         working-directory: ios
         run: |
+          step() { echo "$(date +%T) $*"; }
           device="$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
-          xcrun simctl boot "$device" &
+          step building
           xcodebuild build -quiet -project SpeedLimit.xcodeproj -scheme SpeedLimit -configuration Debug \
             -destination "id=$device" -derivedDataPath build
-          wait
-          xcrun simctl bootstatus "$device"
+          step starting the simulator
+          xcrun simctl bootstatus "$device" -b
+          step installing
           xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/SpeedLimit.app
+          step launching
           xcrun simctl launch "$device" com.mazmk.speedlimit
-          sleep 15
+          sleep 30
+          step taking a screenshot
           xcrun simctl io "$device" screenshot screenshot.png
           sips -Z 900 -s format jpeg screenshot.png --out small.jpg >/dev/null && echo "IMG:$(base64 -i small.jpg | tr -d '\n')" # temporary
           # Still running means it didn't crash.
