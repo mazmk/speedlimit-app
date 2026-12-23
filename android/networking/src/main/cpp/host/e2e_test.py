@@ -20,6 +20,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -324,7 +325,7 @@ class World:
         seconds = seconds or self.options.seconds
         return subprocess.Popen(
             ["ip", "netns", "exec", self.phone, "setpriv", f"--reuid={uid}", "--clear-groups",
-             sys.executable, __file__, "--client", kind, host or self.v4, str(seconds),
+             sys.executable, self.options.script, "--client", kind, host or self.v4, str(seconds),
              str(extra)], stdout=subprocess.PIPE, text=True)
 
     @staticmethod
@@ -641,6 +642,17 @@ def main():
     options = parser.parse_args()
     if not HAS_IPV6:
         print("skip IPv6: this kernel doesn't have it")
+    # The clients run as other users, who may not be able to read the source folder.
+    with tempfile.NamedTemporaryFile(suffix=".py") as copy:
+        with open(__file__, "rb") as f:
+            copy.write(f.read())
+        copy.flush()
+        os.chmod(copy.name, 0o644)
+        options.script = copy.name
+        return run_all(options)
+
+
+def run_all(options):
     wanted = lambda group: [s for s in group if not options.names or s.__name__ in options.names]
     with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
         ok = list(pool.map(lambda pair: run_scenario(options, pair[1], pair[0]),
