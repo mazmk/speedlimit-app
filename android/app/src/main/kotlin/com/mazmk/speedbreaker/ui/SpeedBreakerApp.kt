@@ -2,6 +2,10 @@ package com.mazmk.speedbreaker.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -70,7 +74,12 @@ fun SpeedBreakerApp(
             }
         },
     ) {
-        NavHost(navigation, startDestination = Tab.DASHBOARD.route) {
+        NavHost(
+            navigation,
+            startDestination = Tab.DASHBOARD.route,
+            enterTransition = { fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.97f) },
+            exitTransition = { fadeOut(tween(120)) },
+        ) {
             composable(Tab.DASHBOARD.route) {
                 DashboardScreen(
                     viewModel,

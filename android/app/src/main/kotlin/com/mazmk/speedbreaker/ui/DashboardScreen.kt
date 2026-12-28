@@ -5,42 +5,44 @@ import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mazmk.speedbreaker.AppViewModel
 import com.mazmk.speedbreaker.Connection
+import com.mazmk.speedbreaker.InstalledApp
 import com.mazmk.speedbreaker.Live
 import com.mazmk.speedbreaker.NetworkInfo
 import com.mazmk.speedbreaker.R
 import com.mazmk.speedbreaker.Source
 import com.mazmk.speedbreaker.core.AppMode
+import com.mazmk.speedbreaker.core.AppRule
 import com.mazmk.speedbreaker.core.Config
 import com.mazmk.speedbreaker.core.Speed
-import com.mazmk.speedbreaker.core.SpeedUnit
 import com.mazmk.speedbreaker.networking.EngineState
 import com.mazmk.speedbreaker.networking.Problem
 import com.mazmk.speedbreaker.networking.Status
@@ -55,14 +57,16 @@ fun DashboardScreen(viewModel: AppViewModel, onToggle: (Boolean) -> Unit, onShow
     val installed = apps?.mapTo(mutableSetOf()) { it.packageName }
 
     Screen(stringResource(R.string.app_name)) {
-        item { MasterSwitch(state, onToggle) }
+        item { Hero(live, state, config, onToggle) }
         if (!state.isRunning && state.lockdown) {
             item {
                 val context = LocalContext.current
                 Notice(stringResource(R.string.lockdown_notice), important = true) {
-                    TextButton({ context.open(Intent(Settings.ACTION_VPN_SETTINGS)) }) {
-                        Text(stringResource(R.string.open_vpn_settings))
-                    }
+                    TextButton(
+                        { context.open(Intent(Settings.ACTION_VPN_SETTINGS)) },
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+                    ) { Text(stringResource(R.string.open_vpn_settings)) }
                 }
             }
         } else if (!state.isRunning && network.otherVpn) {
@@ -71,23 +75,23 @@ fun DashboardScreen(viewModel: AppViewModel, onToggle: (Boolean) -> Unit, onShow
         if (state.isRunning && !config.restrictsAnything()) {
             item { Notice(stringResource(R.string.nothing_restricted), important = false) }
         }
-        item { SpeedSection(live, state, config) }
         item {
-            Section(stringResource(R.string.limits_for_all)) {
-                LimitRow(stringResource(R.string.download_limit), config.globalDown, config.unit) {
-                    viewModel.store.update { old -> old.copy(globalDown = it) }
-                }
-                LimitRow(stringResource(R.string.upload_limit), config.globalUp, config.unit) {
-                    viewModel.store.update { old -> old.copy(globalUp = it) }
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionTitle(stringResource(R.string.limits_for_all), Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp))
+                LimitTiles(
+                    config.globalDown, config.globalUp, config.unit,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    onDown = { viewModel.store.update { old -> old.copy(globalDown = it) } },
+                    onUp = { viewModel.store.update { old -> old.copy(globalUp = it) } },
+                )
             }
         }
+        item { GraphSection(live, state, config) }
         item {
             val rules = config.apps.filter {
                 it.value.isRestricting && (installed == null || it.key in installed)
-            }.values
-            val blocked = rules.count { it.mode == AppMode.BLOCKED }
-            AppsSection(limited = rules.size - blocked, blocked, state.isRunning, onShowApps)
+            }
+            AppsSection(rules, apps.orEmpty(), state.isRunning, onShowApps)
         }
         item { SessionSection(state) }
         item { NetworkSection(network) }
@@ -97,32 +101,59 @@ fun DashboardScreen(viewModel: AppViewModel, onToggle: (Boolean) -> Unit, onShow
 private fun Config.restrictsAnything() =
     globalDown != null || globalUp != null || apps.values.any { it.isRestricting }
 
+/** The speeds right now and the switch for everything. */
+@Composable
+private fun Hero(live: Live, state: EngineState, config: Config, onToggle: (Boolean) -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        MaterialTheme.shapes.extraLarge,
+        color = Road.Asphalt,
+        contentColor = Road.OnAsphalt,
+    ) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp)) {
+            // While the limiter is off, the limits aren't in force and don't belong in the gauge.
+            val limits = config.takeIf { live.source == Source.LIMITER }
+            SpeedGauge(
+                live, limits?.globalDown, limits?.globalUp, config.unit, Modifier.padding(top = 4.dp),
+            )
+            RoadStripes(state.isRunning)
+            MasterSwitch(state, onToggle)
+        }
+    }
+}
+
 @Composable
 private fun MasterSwitch(state: EngineState, onToggle: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            when {
-                state.status == Status.ERROR -> colors.errorContainer
-                state.isRunning -> colors.primaryContainer
-                else -> colors.surfaceContainerHigh
-            },
-        ),
+    val failed = state.status == Status.ERROR
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (failed) colors.errorContainer else Road.AsphaltRaised,
+        contentColor = if (failed) colors.onErrorContainer else Road.OnAsphalt,
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .toggleable(state.isRunning, role = Role.Switch, onValueChange = onToggle)
-                .padding(20.dp),
+                .padding(16.dp),
             Arrangement.spacedBy(16.dp),
             Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(R.string.limiter), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(statusText(state)))
+                Text(stringResource(statusText(state)), style = MaterialTheme.typography.bodyMedium)
             }
-            Switch(state.isRunning, onCheckedChange = null)
+            Switch(
+                state.isRunning,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Road.Asphalt,
+                    checkedTrackColor = Road.Paint,
+                    uncheckedThumbColor = Road.OnAsphaltMuted,
+                    uncheckedTrackColor = Road.Asphalt,
+                    uncheckedBorderColor = Road.OnAsphaltMuted,
+                ),
+            )
         }
     }
 }
@@ -143,18 +174,13 @@ internal fun statusText(state: EngineState): Int = when (state.status) {
 }
 
 @Composable
-private fun SpeedSection(live: Live, state: EngineState, config: Config) {
-    val colors = LocalTrafficColors.current
-    Section(stringResource(R.string.speed_now)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            val now = live.latest
-            BigSpeed(R.string.download, colors.down, now?.down, config.unit, Modifier.weight(1f))
-            BigSpeed(R.string.upload, colors.up, now?.up, config.unit, Modifier.weight(1f))
-        }
+private fun GraphSection(live: Live, state: EngineState, config: Config) {
+    Section(stringResource(R.string.last_minute)) {
         if (live.source != Source.NONE) {
             // While the limiter is off, the limits aren't in force and don't belong in the graph.
             val limits = config.takeIf { live.source == Source.LIMITER }
             SpeedGraph(live.samples, limits?.globalDown, limits?.globalUp, config.unit)
+            TrafficLegend()
         }
         Secondary(
             stringResource(
@@ -170,51 +196,52 @@ private fun SpeedSection(live: Live, state: EngineState, config: Config) {
     }
 }
 
-@Composable
-internal fun BigSpeed(
-    label: Int,
-    color: Color,
-    speed: Long?,
-    unit: SpeedUnit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Dot(color)
-            Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
-        }
-        Text(
-            speed?.let { Speed.format(it, unit) } ?: "–",
-            style = MaterialTheme.typography.headlineMedium,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 28.sp),
-        )
-    }
-}
+private const val MAX_ICONS = 5
 
 @Composable
-private fun AppsSection(limited: Int, blocked: Int, running: Boolean, onShow: () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Row(
-            Modifier.clickable(role = Role.Button, onClick = onShow).padding(16.dp),
-            Arrangement.spacedBy(8.dp),
-            Alignment.CenterVertically,
+private fun AppsSection(
+    rules: Map<String, AppRule>,
+    apps: List<InstalledApp>,
+    running: Boolean,
+    onShow: () -> Unit,
+) {
+    val blocked = rules.values.count { it.mode == AppMode.BLOCKED }
+    val limited = rules.size - blocked
+    Panel {
+        Column(
+            Modifier.clickable(role = Role.Button, onClick = onShow).padding(20.dp),
+            Arrangement.spacedBy(16.dp),
         ) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                SectionTitle(stringResource(R.string.app_rules))
-                Text(
-                    pluralStringResource(R.plurals.limited_apps, limited, limited) + ", " +
-                        pluralStringResource(R.plurals.blocked_apps, blocked, blocked),
-                )
-                if (!running && limited + blocked > 0) Secondary(stringResource(R.string.rules_waiting))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle(stringResource(R.string.app_rules), Modifier.weight(1f))
+                Icon(painterResource(R.drawable.ic_chevron), contentDescription = null)
             }
-            Icon(painterResource(R.drawable.ic_chevron), contentDescription = null)
+            if (rules.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (name in rules.keys.take(MAX_ICONS)) {
+                        AppIcon(name, 44.dp, apps.find { it.packageName == name }?.label)
+                    }
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val colors = MaterialTheme.colorScheme
+                val limitedText = pluralStringResource(R.plurals.limited_apps, limited, limited)
+                val blockedText = pluralStringResource(R.plurals.blocked_apps, blocked, blocked)
+                if (running && limited > 0) {
+                    Pill(limitedText, R.drawable.ic_dashboard, Road.Paint, Road.Asphalt)
+                } else {
+                    Pill(limitedText, R.drawable.ic_dashboard)
+                }
+                if (running && blocked > 0) {
+                    Pill(blockedText, R.drawable.ic_blocked, colors.errorContainer, colors.onErrorContainer)
+                } else {
+                    Pill(blockedText, R.drawable.ic_blocked)
+                }
+            }
+            if (!running && rules.isNotEmpty()) Secondary(stringResource(R.string.rules_waiting))
         }
     }
 }
@@ -223,8 +250,10 @@ private fun AppsSection(limited: Int, blocked: Int, running: Boolean, onShow: ()
 private fun SessionSection(state: EngineState) {
     Section(stringResource(R.string.this_session)) {
         if (state.isRunning) {
-            Fact(stringResource(R.string.downloaded), Speed.formatBytes(state.total.downTotal))
-            Fact(stringResource(R.string.uploaded), Speed.formatBytes(state.total.upTotal))
+            SideBySide(
+                { Amount(stringResource(R.string.downloaded), Speed.formatBytes(state.total.downTotal), true, it) },
+                { Amount(stringResource(R.string.uploaded), Speed.formatBytes(state.total.upTotal), false, it) },
+            )
         } else {
             Secondary(stringResource(R.string.session_off))
         }
@@ -234,19 +263,27 @@ private fun SessionSection(state: EngineState) {
 @Composable
 private fun NetworkSection(network: NetworkInfo) {
     Section(stringResource(R.string.network)) {
-        val connection = when (network.connection) {
-            Connection.WIFI -> R.string.wifi
-            Connection.MOBILE -> R.string.mobile_data
-            Connection.ETHERNET -> R.string.ethernet
-            Connection.OTHER -> R.string.other_connection
-            null -> R.string.no_connection
+        val (name, icon) = when (network.connection) {
+            Connection.WIFI -> R.string.wifi to R.drawable.ic_wifi
+            Connection.MOBILE -> R.string.mobile_data to R.drawable.ic_mobile
+            Connection.ETHERNET -> R.string.ethernet to R.drawable.ic_ethernet
+            Connection.OTHER -> R.string.other_connection to R.drawable.ic_globe
+            null -> R.string.no_connection to R.drawable.ic_offline
         }
-        Fact(stringResource(R.string.connection), stringResource(connection))
-        if (network.connection != null) {
-            val internet = if (network.hasInternet) R.string.reachable else R.string.not_reachable
-            Fact(stringResource(R.string.internet), stringResource(internet))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Badge(icon, 48.dp)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(name), style = MaterialTheme.typography.titleMedium)
+                if (network.connection != null) {
+                    Secondary(
+                        stringResource(
+                            if (network.hasInternet) R.string.internet_reachable else R.string.internet_not_reachable,
+                        ),
+                    )
+                }
+            }
+            network.interfaceName?.let { Pill(it) }
         }
-        network.interfaceName?.let { Fact(stringResource(R.string.network_interface), it) }
     }
 }
 

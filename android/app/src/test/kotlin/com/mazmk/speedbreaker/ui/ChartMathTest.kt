@@ -48,4 +48,16 @@ class ChartMathTest {
         assertEquals(listOf(1L, 0, 0, 0, 0, 0, 30), columns.map { it.down })
         assertEquals(3, columns.last().up)
     }
+
+    @Test
+    fun gaugeIsFullAtTheLimit() {
+        assertEquals(0.5f, gaugeLevel(256_000, 512_000, peak = 256_000, SpeedUnit.BYTES))
+        assertEquals(1f, gaugeLevel(600_000, 512_000, peak = 600_000, SpeedUnit.BYTES))
+    }
+
+    @Test
+    fun gaugeWithoutALimitFollowsTheRecentPeak() {
+        assertEquals(0.4f, gaugeLevel(200_000, null, peak = 400_000, SpeedUnit.BYTES))
+        assertEquals(0f, gaugeLevel(0, null, peak = 0, SpeedUnit.BYTES))
+    }
 }
