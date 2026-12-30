@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -55,20 +56,31 @@ fun TrafficLegend() {
     }
 }
 
-private class ChartInk(val text: TextMeasurer, val style: TextStyle, val grid: Color)
+private class ChartInk(
+    val text: TextMeasurer,
+    val style: TextStyle,
+    val grid: Color,
+    val dots: Color,
+)
 
 @Composable
 private fun chartInk() = ChartInk(
     rememberTextMeasurer(),
     MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
     MaterialTheme.colorScheme.outlineVariant,
+    MaterialTheme.colorScheme.outline,
 )
 
-/** Hairlines at the top, the middle and the baseline, with the value above the first two. */
+/** Dotted lines at the top and the middle and a solid baseline, with the value above the first two. */
 private fun DrawScope.grid(ink: ChartInk, plot: Rect, top: String, middle: String) {
+    val dots = PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 5.dp.toPx()))
     for ((fraction, label) in listOf(0f to top, 0.5f to middle, 1f to null)) {
         val y = plot.top + plot.height * fraction
-        drawLine(ink.grid, Offset(plot.left, y), Offset(plot.right, y), 1.dp.toPx())
+        val effect = dots.takeIf { label != null }  // the baseline is solid
+        drawLine(
+            ink.dots.takeIf { label != null } ?: ink.grid,
+            Offset(plot.left, y), Offset(plot.right, y), 1.dp.toPx(), pathEffect = effect,
+        )
         if (label != null) {
             val text = ink.text.measure(label, ink.style)
             drawText(text, topLeft = Offset(plot.left, y - text.size.height))
@@ -80,6 +92,9 @@ private fun DrawScope.plotArea(ink: ChartInk): Rect {
     val line = ink.text.measure("0", ink.style).size.height
     return Rect(0f, line.toFloat(), size.width, size.height - line - 4.dp.toPx())
 }
+
+/** Room for the dot at the newest speed. */
+private val END_DOT = 7.dp
 
 /** Speeds over the last minute. Dashed lines are the limits. */
 @Composable
@@ -107,14 +122,14 @@ fun SpeedGraph(
         grid(ink, plot, Speed.format(scale, unit), Speed.format(scale / 2, unit))
 
         val limits = if (limitDown == limitUp) {
-            listOf(limitDown to "$downLabel, $upLabel")
+            listOf(Triple(limitDown, "$downLabel, $upLabel", ink.style.color))
         } else {
-            listOf(limitDown to downLabel, limitUp to upLabel)
+            listOf(Triple(limitDown, downLabel, colors.down), Triple(limitUp, upLabel, colors.up))
         }
-        for ((limit, label) in limits) {
+        for ((limit, label, color) in limits) {
             if (limit == null || limit > scale) continue
             drawLine(
-                ink.style.color, Offset(plot.left, y(limit)), Offset(plot.right, y(limit)),
+                color, Offset(plot.left, y(limit)), Offset(plot.right, y(limit)),
                 1.5.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
             )
@@ -130,24 +145,35 @@ fun SpeedGraph(
 
         val end = samples.lastOrNull()?.atMillis ?: return@Canvas
         fun x(sample: Sample) =
-            plot.right - plot.width * (end - sample.atMillis) / AppViewModel.HISTORY_MILLIS
+            plot.right - END_DOT.toPx() - (plot.width - END_DOT.toPx()) * (end - sample.atMillis) / AppViewModel.HISTORY_MILLIS
         fun series(color: Color, speed: (Sample) -> Long) {
             val line = Path()
+            var last = Offset.Zero
             samples.forEachIndexed { index, sample ->
                 val at = Offset(x(sample), y(speed(sample)))
-                if (index == 0) line.moveTo(at.x, at.y) else line.lineTo(at.x, at.y)
+                if (index == 0) {
+                    line.moveTo(at.x, at.y)
+                } else {
+                    // Rounds the corners without ever going above or below a sample.
+                    val middle = (last.x + at.x) / 2
+                    line.cubicTo(middle, last.y, middle, at.y, at.x, at.y)
+                }
+                last = at
             }
             val area = Path().apply {
                 addPath(line)
-                lineTo(plot.right, plot.bottom)
+                lineTo(last.x, plot.bottom)
                 lineTo(x(samples.first()), plot.bottom)
                 close()
             }
-            drawPath(area, color.copy(alpha = 0.1f))
+            val fade = listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f))
+            drawPath(area, Brush.verticalGradient(fade, line.getBounds().top, plot.bottom))
             drawPath(
                 line, color,
-                style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
+            drawCircle(color.copy(alpha = 0.25f), 7.dp.toPx(), last)
+            drawCircle(color, 3.5.dp.toPx(), last)
         }
         series(colors.down) { it.down }
         series(colors.up) { it.up }
@@ -192,7 +218,10 @@ internal fun UsageChart(
         val slot = (plot.width - gutter) / columns.size
         val width = minOf(slot - 2.dp.toPx(), 24.dp.toPx())
         if (selected != null) {
-            drawRect(highlight, Offset(gutter + slot * selected, plot.top), Size(slot, plot.height))
+            drawRoundRect(
+                highlight, Offset(gutter + slot * selected, plot.top), Size(slot, plot.height),
+                CornerRadius(minOf(8.dp.toPx(), slot / 2)),
+            )
         }
         grid(ink, plot, top, middle)
         columns.forEachIndexed { index, column ->
@@ -202,10 +231,11 @@ internal fun UsageChart(
             val gap = if (column.down > 0 && column.up > 0) 2.dp.toPx() else 0f
             fun bar(color: Color, bottom: Float, height: Float, rounded: Boolean) {
                 if (height <= 0) return
-                val corner = CornerRadius(if (rounded) minOf(4.dp.toPx(), width / 2, height) else 0f)
+                val corner = CornerRadius(if (rounded) minOf(6.dp.toPx(), width / 2, height) else 0f)
                 val bar = Rect(left, bottom - height, left + width, bottom)
                 drawPath(
                     Path().apply { addRoundRect(RoundRect(bar, corner, corner)) }, color,
+                    alpha = if (selected == null || selected == index) 1f else 0.35f,
                 )
             }
             // Only the outer end of a column is rounded.

@@ -106,12 +106,12 @@ fun SettingsScreen(viewModel: AppViewModel) {
     Screen(stringResource(R.string.settings), snackbar = { SnackbarHost(snackbars) }) {
         item {
             Section(stringResource(R.string.appearance)) {
-                Text(stringResource(R.string.speed_units))
+                Label(R.drawable.ic_units, R.string.speed_units)
                 Choice(
                     listOf(SpeedUnit.BYTES to R.string.bytes, SpeedUnit.BITS to R.string.bits),
                     config.unit,
                 ) { unit -> change { it.copy(unit = unit) } }
-                Text(stringResource(R.string.theme))
+                Label(R.drawable.ic_theme, R.string.theme)
                 Choice(
                     listOf(
                         Theme.SYSTEM to R.string.theme_system,
@@ -124,28 +124,33 @@ fun SettingsScreen(viewModel: AppViewModel) {
         }
         item {
             Section(stringResource(R.string.limits_for_all)) {
-                LimitRow(stringResource(R.string.download_limit), config.globalDown, config.unit) {
-                    change { old -> old.copy(globalDown = it) }
-                }
-                LimitRow(stringResource(R.string.upload_limit), config.globalUp, config.unit) {
-                    change { old -> old.copy(globalUp = it) }
-                }
+                LimitTiles(
+                    config.globalDown, config.globalUp, config.unit,
+                    onDown = { change { old -> old.copy(globalDown = it) } },
+                    onUp = { change { old -> old.copy(globalUp = it) } },
+                )
             }
         }
         item {
             Section(stringResource(R.string.limiter)) {
-                SwitchRow(R.string.local_network, R.string.local_network_text, config.includeLocalNetwork) {
+                SwitchRow(
+                    R.drawable.ic_home, R.string.local_network, R.string.local_network_text,
+                    config.includeLocalNetwork,
+                ) {
                     change { old -> old.copy(includeLocalNetwork = it) }
                 }
-                SwitchRow(R.string.measure_all, R.string.measure_all_text, config.measureAllApps) {
+                SwitchRow(
+                    R.drawable.ic_measure, R.string.measure_all, R.string.measure_all_text,
+                    config.measureAllApps,
+                ) {
                     change { old -> old.copy(measureAllApps = it) }
                 }
                 SwitchRow(
-                    R.string.start_after_restart, R.string.start_after_restart_text,
+                    R.drawable.ic_restart, R.string.start_after_restart, R.string.start_after_restart_text,
                     config.startAfterRestart,
                 ) { change { old -> old.copy(startAfterRestart = it) } }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    ActionRow(R.string.add_tile, stringResource(R.string.add_tile_text)) {
+                    ActionRow(R.drawable.ic_tile, R.string.add_tile, stringResource(R.string.add_tile_text)) {
                         addTile(context)
                     }
                 }
@@ -155,15 +160,15 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Section(stringResource(R.string.your_data)) {
                 Secondary(stringResource(R.string.privacy_text))
-                ActionRow(R.string.export_settings, stringResource(R.string.export_settings_text)) {
+                ActionRow(R.drawable.ic_export, R.string.export_settings, stringResource(R.string.export_settings_text)) {
                     export.launchOrExplain(context, "speed-breaker-settings.json")
                 }
-                ActionRow(R.string.import_settings, stringResource(R.string.import_settings_text)) {
+                ActionRow(R.drawable.ic_import, R.string.import_settings, stringResource(R.string.import_settings_text)) {
                     // Some file managers don't know the type of .json files.
                     import.launchOrExplain(context, arrayOf("*/*"))
                 }
-                ActionRow(R.string.clear_history, null) { question = Question.CLEAR }
-                ActionRow(R.string.reset, null) { question = Question.RESET }
+                ActionRow(R.drawable.ic_history, R.string.clear_history, null) { question = Question.CLEAR }
+                ActionRow(R.drawable.ic_reset, R.string.reset, null) { question = Question.RESET }
             }
         }
         item {
@@ -171,8 +176,8 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 val version = remember {
                     context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
                 }
-                Fact(stringResource(R.string.version), version)
-                ActionRow(R.string.licences, null) { showLicences = true }
+                SettingRow(R.drawable.ic_version, R.string.version, version)
+                ActionRow(R.drawable.ic_licence, R.string.licences, null) { showLicences = true }
             }
         }
     }
@@ -227,12 +232,12 @@ private fun SystemSection() {
             vpnAllowed -> R.string.vpn_allowed
             else -> R.string.vpn_not_allowed
         }
-        Fact(stringResource(R.string.vpn_status), stringResource(vpn))
-        ActionRow(R.string.always_on, stringResource(R.string.always_on_text)) {
+        SettingRow(R.drawable.ic_key, R.string.vpn_status, stringResource(vpn))
+        ActionRow(R.drawable.ic_lock, R.string.always_on, stringResource(R.string.always_on_text)) {
             context.open(Intent(Settings.ACTION_VPN_SETTINGS))
         }
         ActionRow(
-            R.string.battery,
+            R.drawable.ic_battery, R.string.battery,
             stringResource(if (unrestricted) R.string.battery_unrestricted else R.string.battery_text),
         ) {
             val intent = if (unrestricted) {
@@ -246,7 +251,7 @@ private fun SystemSection() {
             context.open(intent)
         }
         ActionRow(
-            R.string.notifications,
+            R.drawable.ic_bell, R.string.notifications,
             stringResource(if (notifies) R.string.notifications_on else R.string.notifications_off),
         ) {
             context.open(
@@ -258,40 +263,55 @@ private fun SystemSection() {
 }
 
 @Composable
-private fun SwitchRow(title: Int, text: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun Label(icon: Int, title: Int) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = 48.dp),
-        Arrangement.spacedBy(16.dp),
-        Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(title))
-            Secondary(stringResource(text))
-        }
-        Switch(checked, onCheckedChange = null)
+        Badge(icon)
+        Text(stringResource(title))
     }
 }
 
+/** An icon, a title with an explanation, and something at the end. */
 @Composable
-private fun ActionRow(title: Int, text: String?, onClick: () -> Unit) {
+private fun SettingRow(
+    icon: Int,
+    title: Int,
+    text: String?,
+    modifier: Modifier = Modifier,
+    end: @Composable () -> Unit = {},
+) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp),
-        Arrangement.spacedBy(16.dp),
+        modifier.fillMaxWidth().heightIn(min = 48.dp),
+        Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
+        Badge(icon)
         Column(Modifier.weight(1f)) {
             Text(stringResource(title))
             if (text != null) Secondary(text)
         }
-        Icon(painterResource(R.drawable.ic_chevron), contentDescription = null)
+        end()
     }
 }
+
+@Composable
+private fun SwitchRow(icon: Int, title: Int, text: Int, checked: Boolean, onChange: (Boolean) -> Unit) =
+    SettingRow(
+        icon, title, stringResource(text),
+        Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange),
+    ) { Switch(checked, onCheckedChange = null) }
+
+@Composable
+private fun ActionRow(icon: Int, title: Int, text: String?, onClick: () -> Unit) =
+    SettingRow(icon, title, text, Modifier.clickable(role = Role.Button, onClick = onClick)) {
+        Icon(
+            painterResource(R.drawable.ic_chevron),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 
 @Composable
 private fun Licences(onClose: () -> Unit) {
@@ -300,6 +320,9 @@ private fun Licences(onClose: () -> Unit) {
         resources.openRawResource(com.mazmk.speedbreaker.networking.R.raw.speedbreaker_lwip_license)
             .bufferedReader().use { it.readText() }
     }
+    val barlow = remember(resources) {
+        resources.openRawResource(R.raw.barlow_license).bufferedReader().use { it.readText() }
+    }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.licences)) },
@@ -307,6 +330,8 @@ private fun Licences(onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.licences_text))
                 Text(lwip, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.licences_font))
+                Text(barlow, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.close)) } },

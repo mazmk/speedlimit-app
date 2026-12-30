@@ -2,9 +2,11 @@
     android:width="24dp"
     android:height="24dp"
     android:autoMirrored="true"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M3,18h6v-2H3zM3,6v2h18V6zM3,13h12v-2H3z" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M147.85-227.8q-14.51 0-24.17-9.88-9.66-9.87-9.66-24.42 0-14.56 9.66-24.2 9.66-9.63 24.17-9.63h181.19q14.51 0 24.29 9.87t9.78 24.54q0 14.68-9.78 24.2t-24.29 9.52H147.85Zm0-218.13q-14.51 0-24.17-9.88-9.66-9.87-9.66-24.42 0-14.56 9.66-24.2 9.66-9.64 24.17-9.64h422.63q14.51 0 24.28 10 9.78 9.99 9.78 24.54 0 14.56-9.78 24.08-9.77 9.52-24.28 9.52H147.85Zm0-218.14q-14.51 0-24.17-9.87-9.66-9.87-9.66-24.42 0-14.56 9.82-24.08 9.82-9.52 24.25-9.52h664.06q14.51 0 24.29 9.87 9.78 9.88 9.78 24.43 0 14.56-9.94 24.08-9.94 9.51-24.37 9.51H147.85Z" />
+    </group>
 </vector>

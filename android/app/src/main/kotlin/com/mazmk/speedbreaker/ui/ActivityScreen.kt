@@ -1,10 +1,13 @@
 package com.mazmk.speedbreaker.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,9 +19,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mazmk.speedbreaker.AppViewModel
 import com.mazmk.speedbreaker.InstalledApp
@@ -82,7 +88,19 @@ fun ActivityScreen(viewModel: AppViewModel) {
                 val label = shown?.let { columnLabel(it, period) } ?: stringResource(R.string.total)
                 val down = shown?.down ?: columns.sumOf { it.down }
                 val up = shown?.up ?: columns.sumOf { it.up }
-                Fact(label, bytesText(down, up))
+                Column {
+                    Text(
+                        label,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        Speed.formatBytes(down + up),
+                        maxLines = 1,
+                        style = NumberStyle.copy(fontSize = 44.sp, lineHeight = 48.sp),
+                    )
+                    Secondary(bytesText(down, up))
+                }
                 val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
                 val times = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
                 val hours = period == Period.TODAY
@@ -97,7 +115,9 @@ fun ActivityScreen(viewModel: AppViewModel) {
         }
         val usage = byApp
         if (usage != null && usage.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.by_app)) }
+            item {
+                SectionTitle(stringResource(R.string.by_app), Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp))
+            }
             val biggest = usage.first().let { it.down + it.up }
             items(usage.size, key = { usage[it].app }) { index ->
                 UsageRow(usage[index], biggest, apps.orEmpty())
@@ -125,6 +145,7 @@ private fun LiveApps(state: EngineState, apps: List<InstalledApp>, unit: SpeedUn
         val busy = state.apps.filterValues { it.downSpeed + it.upSpeed > 0 }.toList()
             .sortedByDescending { it.second.downSpeed + it.second.upSpeed }.take(MAX_LIVE_APPS)
         if (busy.isEmpty()) Secondary(stringResource(R.string.live_quiet))
+        val fastest = busy.firstOrNull()?.second?.let { it.downSpeed + it.upSpeed } ?: 0
         for ((uid, traffic) in busy) {
             val app = apps.find { it.uid == uid }
             Row(
@@ -132,13 +153,19 @@ private fun LiveApps(state: EngineState, apps: List<InstalledApp>, unit: SpeedUn
                 Arrangement.spacedBy(12.dp),
                 Alignment.CenterVertically,
             ) {
-                AppIcon(app?.packageName.orEmpty(), 32.dp)
-                Column(Modifier.weight(1f)) {
+                AppIcon(app?.packageName.orEmpty(), 44.dp, app?.label, R.drawable.ic_settings)
+                Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                     val name = app?.label ?: stringResource(
                         if (uid == EngineState.UNIDENTIFIED) R.string.unidentified else R.string.system,
                     )
-                    Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        name,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Secondary(speedsText(traffic.downSpeed, traffic.upSpeed, unit))
+                    TrafficBar(traffic.downSpeed, traffic.upSpeed, fastest)
                 }
             }
         }
@@ -148,30 +175,49 @@ private fun LiveApps(state: EngineState, apps: List<InstalledApp>, unit: SpeedUn
 
 @Composable
 private fun UsageRow(usage: AppUsage, biggest: Long, apps: List<InstalledApp>) {
-    Row(
-        Modifier.fillMaxWidth(),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        AppIcon(usage.app)
-        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-            val total = usage.down + usage.up
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val name = when (usage.app) {
-                    UsageStore.UNIDENTIFIED -> stringResource(R.string.unidentified)
-                    UsageStore.SYSTEM -> stringResource(R.string.system)
-                    // An app that has been removed since is still known by its package name.
-                    else -> apps.find { it.packageName == usage.app }?.label ?: usage.app
+    // An app that has been removed since is still known by its package name.
+    val app = apps.find { it.packageName == usage.app }
+    val name = when (usage.app) {
+        UsageStore.UNIDENTIFIED -> stringResource(R.string.unidentified)
+        UsageStore.SYSTEM -> stringResource(R.string.system)
+        else -> app?.label ?: usage.app
+    }
+    Panel {
+        Row(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            val isApp = usage.app != UsageStore.UNIDENTIFIED && usage.app != UsageStore.SYSTEM
+            AppIcon(usage.app, 48.dp, name.takeIf { isApp }, R.drawable.ic_settings)
+            Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        name,
+                        Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(Speed.formatBytes(usage.down + usage.up), style = NumberStyle.copy(fontSize = 20.sp))
                 }
-                Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(Speed.formatBytes(total), style = MaterialTheme.typography.titleSmall)
+                TrafficBar(usage.down, usage.up, biggest)
+                Secondary(bytesText(usage.down, usage.up))
             }
-            LinearProgressIndicator(
-                progress = { if (biggest == 0L) 0f else total.toFloat() / biggest },
-                Modifier.fillMaxWidth(),
-                drawStopIndicator = {},
-            )
-            Secondary(bytesText(usage.down, usage.up))
         }
+    }
+}
+
+/** Download and upload one after the other, as a part of [full]. */
+@Composable
+private fun TrafficBar(down: Long, up: Long, full: Long) {
+    val colors = LocalTrafficColors.current
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    Canvas(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)) {
+        drawRect(track)
+        if (full <= 0) return@Canvas
+        val middle = size.width * down / full
+        val end = size.width * (down + up) / full
+        drawRect(colors.up, size = Size(end, size.height))
+        drawRect(colors.down, size = Size(middle, size.height))
     }
 }

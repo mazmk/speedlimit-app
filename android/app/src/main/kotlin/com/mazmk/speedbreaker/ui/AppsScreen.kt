@@ -5,18 +5,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,9 +29,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -104,7 +110,8 @@ fun AppsScreen(viewModel: AppViewModel, onOpen: (String) -> Unit) {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                val field = MaterialTheme.colorScheme.surfaceContainer
+                TextField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text(stringResource(R.string.search)) },
@@ -122,19 +129,20 @@ fun AppsScreen(viewModel: AppViewModel, onOpen: (String) -> Unit) {
                         }
                     },
                     singleLine = true,
+                    shape = CircleShape,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = field,
+                        unfocusedContainerColor = field,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (option in Filter.entries) {
-                        FilterChip(
-                            filter == option, { filter = option },
-                            { Text(stringResource(option.label)) },
-                        )
+                        Chip(option.label, filter == option) { filter = option }
                     }
-                    FilterChip(
-                        systemApps, { systemApps = !systemApps },
-                        { Text(stringResource(R.string.show_system)) },
-                    )
+                    Chip(R.string.show_system, systemApps) { systemApps = !systemApps }
                 }
             }
         }
@@ -154,6 +162,18 @@ fun AppsScreen(viewModel: AppViewModel, onOpen: (String) -> Unit) {
         }
     }
 }
+
+@Composable
+private fun Chip(label: Int, selected: Boolean, onClick: () -> Unit) = FilterChip(
+    selected,
+    onClick,
+    { Text(stringResource(label)) },
+    shape = CircleShape,
+    colors = FilterChipDefaults.filterChipColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    ),
+    border = null,
+)
 
 @Composable
 private fun SortMenu(sorting: Sorting, onSort: (Sorting) -> Unit) {
@@ -186,34 +206,55 @@ private fun AppRow(
     unit: SpeedUnit,
     onClick: () -> Unit,
 ) {
-    ListItem(
-        supportingContent = {
-            Column {
-                Text(ruleText(rule, running, unit))
+    Panel {
+        Row(
+            Modifier.clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+            Arrangement.spacedBy(16.dp),
+            Alignment.CenterVertically,
+        ) {
+            AppIcon(app.packageName, 48.dp, app.label)
+            Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+                Text(
+                    app.label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                RuleLabel(rule, running, unit)
                 if (running && traffic != null) {
                     if (rule.mode == AppMode.BLOCKED && traffic.refused > 0) {
                         val count = traffic.refused.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                        Text(pluralStringResource(R.plurals.refused, count, count))
+                        Secondary(pluralStringResource(R.plurals.refused, count, count))
                     } else {
-                        Text(speedsText(traffic.downSpeed, traffic.upSpeed, unit))
+                        Secondary(speedsText(traffic.downSpeed, traffic.upSpeed, unit))
                     }
                 }
             }
-        },
-        leadingContent = { AppIcon(app.packageName) },
-        trailingContent = if (rule.isRestricting && rule.mode == AppMode.BLOCKED) {
-            {
-                Icon(
-                    painterResource(R.drawable.ic_blocked),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
-        } else {
-            null
-        },
-        modifier = Modifier.clickable(onClick = onClick),
-    ) { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Icon(
+                painterResource(R.drawable.ic_chevron),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** What applies to an app. The colours of a rule appear only while it is in force. */
+@Composable
+internal fun RuleLabel(rule: AppRule, running: Boolean, unit: SpeedUnit) {
+    val text = ruleText(rule, running, unit)
+    val colors = MaterialTheme.colorScheme
+    if (!rule.isRestricting) {
+        Secondary(text)
+        return
+    }
+    val blocked = rule.mode == AppMode.BLOCKED
+    val icon = if (blocked) R.drawable.ic_blocked else R.drawable.ic_dashboard
+    when {
+        !running -> Pill(text, icon)
+        blocked -> Pill(text, icon, colors.errorContainer, colors.onErrorContainer)
+        else -> Pill(text, icon, Road.Paint, Road.Asphalt)
+    }
 }
 
 /** Never says that a rule is in force while the limiter is off. */
